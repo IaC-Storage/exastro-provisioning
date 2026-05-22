@@ -1,9 +1,13 @@
 # exastro-cdk/src/exastro_cdk/services/resources/conductor.py
 # ITA上の Conductor リソースに対するCRUD操作を担当する
 
+import logging
+
 import requests
 
 from exastro_cdk.models.manifest import ConductorModel, MovementModel
+
+logger = logging.getLogger(__name__)
 
 # orchestra_id "3" は Ansible Legacy Role で確認済み。他は ITA のマスタ値に準拠。
 _ORCHESTRA_ID: dict[str, str] = {
@@ -46,7 +50,12 @@ class ConductorResource:
             requests.HTTPError: APIがエラーレスポンスを返した場合
         """
         payload = self._build_payload(conductor, movements)
+
+        logger.debug("POST %s", self._url)
+        logger.debug("Request body: %s", payload)
         response = self._session.post(self._url, json=payload)
+        logger.debug("Response status: %s", response.status_code)
+        logger.debug("Response body: %s", response.text)
         response.raise_for_status()
         return response.json()["data"]["conductor_class_id"]
 

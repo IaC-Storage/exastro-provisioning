@@ -1,4 +1,5 @@
 # tests/unit/test_movement_resource.py
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -124,3 +125,36 @@ class TestMovementResourceCreate:
         result = resource.create(movement)
 
         assert result == "test-uuid-1234"
+
+
+class TestMovementResourceLogging:
+    """MovementResource.create() のログ出力テスト."""
+
+    def test_create_logs_post_url(self, caplog: pytest.LogCaptureFixture) -> None:
+        """create() が POST 先 URL を DEBUG ログに出力する."""
+        with caplog.at_level(
+            logging.DEBUG, logger="exastro_cdk.services.resources.movement"
+        ):
+            _make_resource(_make_mock_session()).create(
+                MovementModel(name="os_setup", orchestrator="ansible_role")
+            )
+
+        assert any("movement_list_ansible_role" in r.message for r in caplog.records)
+
+    def test_create_logs_response_body_before_raise(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """HTTPError 時でも raise_for_status() 前に response body がログに残る."""
+        mock_session = _make_mock_session()
+        mock_session.post.return_value.text = '{"message": "ITA error detail"}'
+        mock_session.post.return_value.raise_for_status.side_effect = (
+            requests.HTTPError("499")
+        )
+
+        with caplog.at_level(
+            logging.DEBUG, logger="exastro_cdk.services.resources.movement"
+        ):
+            with pytest.raises(requests.HTTPError):
+                _make_resource(mock_session).create(MovementModel(name="role_a"))
+
+        assert any("ITA error detail" in r.message for r in caplog.records)

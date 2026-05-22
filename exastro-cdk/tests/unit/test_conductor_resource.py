@@ -1,4 +1,5 @@
 # tests/unit/test_conductor_resource.py
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -173,3 +174,38 @@ class TestConductorResourceCreate:
         assert "node-5" in body
         assert "line-4" in body
         assert body["line-4"]["inNode"] == "node-2"
+
+
+class TestConductorResourceLogging:
+    """ConductorResource.create() のログ出力テスト."""
+
+    def test_create_logs_post_url(self, caplog: pytest.LogCaptureFixture) -> None:
+        """create() が POST 先 URL を DEBUG ログに出力する."""
+        with caplog.at_level(
+            logging.DEBUG, logger="exastro_cdk.services.resources.conductor"
+        ):
+            _make_resource(_make_mock_session()).create(
+                ConductorModel(name="c"), _make_movements()
+            )
+
+        assert any("conductor_class_edit" in r.message for r in caplog.records)
+
+    def test_create_logs_response_body_before_raise(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """HTTPError 時でも raise_for_status() 前に response body がログに残る."""
+        mock_session = _make_mock_session()
+        mock_session.post.return_value.text = '{"message": "conductor error detail"}'
+        mock_session.post.return_value.raise_for_status.side_effect = (
+            requests.HTTPError("499")
+        )
+
+        with caplog.at_level(
+            logging.DEBUG, logger="exastro_cdk.services.resources.conductor"
+        ):
+            with pytest.raises(requests.HTTPError):
+                _make_resource(mock_session).create(
+                    ConductorModel(name="c"), _make_movements()
+                )
+
+        assert any("conductor error detail" in r.message for r in caplog.records)
