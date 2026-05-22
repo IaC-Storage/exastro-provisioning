@@ -4,7 +4,7 @@ Exastro CDKは、**Exastro IT Automation (ITA)** の構成管理を「宣言的�
 
 ---
 
-## 0. プロジェクト概要
+## 1. プロジェクト概要
 
 ### 課題
 
@@ -22,7 +22,7 @@ Exastro CDKは、**Exastro IT Automation (ITA)** の構成管理を「宣言的�
 
 ---
 
-## 1. コンセプト: "Single Source of Truth"
+## 2. コンセプト: "Single Source of Truth"
 
 Exastro ITAは非常に強力な自動化プラットフォームですが、画面上の手動操作が介在し構成の再現性や構成管理に課題が生じることがあります。
 
@@ -36,6 +36,11 @@ Exastro CDKは、**`manifest.yaml` を唯一の正解（SSOT）**とし、そこ
 | **Python MVP戦略** | 開発スピード重視でPythonを採用。将来的なGoへの移行を見据えてPydanticで厳密な型定義を実施。 |
 
 ### SSOT・ローカル開発環境・ITA環境の関係
+
+#### Case 1: Ansible Roleを自作する場合
+
+<details>
+<summary>クリックして展開</summary>
 
 ```mermaid
 graph TB
@@ -69,6 +74,112 @@ graph TB
     MOVEMENT --> CONDUCTOR
     BINDING --> CONDUCTOR
 ```
+
+</details>
+
+#### Case 2: 標準Playbookを利用する場合
+Exastroインストール時に同梱されるITA標準Playbookを利用する場合、Ansible Playbookのアップロード(自作)は不要です。  
+`manifest.yaml` に作成したいMovementとConductor、標準Playbook名の定義を書くことでITA上に構成が自動生成されます。
+
+<details>
+<summary>クリックして展開</summary>
+
+```mermaid
+graph TB
+    subgraph LOCAL["ローカル開発環境"]
+        MANIFEST["📄 manifest.yaml"]
+        SCHEMA["📋 JSON Schema"]
+        CDK["⚙️ exastro-cdk CLI"]
+    end
+
+    subgraph ITA["Exastro IT Automation (ITA)"]
+        PARASHEET["パラメータシート"]
+        MOVEMENT["Movement\n(実行単位)"]
+
+        BINDING["Movement-ロール紐付け"]
+        ASSIGN["代入値自動登録設定"]
+
+        PLAYBOOKS["標準Playbook (ITA)"]
+        CONDUCTOR["Conductor\n(ワークフロー)"]
+    end
+
+    SCHEMA -. "補完・バリデーション" .-> MANIFEST
+    MANIFEST -- "SSOT（唯一の真実）" --> CDK
+
+    %% Movement-ロール紐付け
+    MOVEMENT -.- BINDING
+    PLAYBOOKS -.- BINDING
+
+    CDK -- "1.1 init\nMovement登録\nConductor作成" --> MOVEMENT
+    CDK -- "1.2 init\nConductor作成" --> CONDUCTOR
+    CDK -- "1.3 init\nパラメータシート作成" --> PARASHEET
+    CDK -- "2.1 search\n検索・インポート" --> PLAYBOOKS
+    CDK -- "3.1 sync\n紐付け更新" --> BINDING
+    CDK -- "3.2 sync\n設定更新" --> ASSIGN
+
+    %% 代入値自動登録設定
+    ASSIGN -.- MOVEMENT
+    ASSIGN -.- PARASHEET
+
+    %% Conductor作成
+    MOVEMENT --> CONDUCTOR
+```
+
+</details>
+
+
+
+
+#### Case 3: 標準テンプレートを利用する場合
+
+[Ansible Role Template](https://github.com/exastro-suite/playbook-collection-docs/tree/master/ansible_role_templates)を利用する場合、パラメータシートもMovementも作成済みのため`manifest.yaml` には利用したいMovementとそれらを繋げたConductorの定義を書くことでITA上に構成が自動生成されます。  
+ただし、テンプレートは自身でITAへインポートする必要があります。
+
+<details>
+<summary>クリックして展開</summary>
+
+```mermaid
+graph TB
+    subgraph LOCAL["ローカル開発環境"]
+        MANIFEST["📄 manifest.yaml"]
+        SCHEMA["📋 JSON Schema"]
+        CDK["⚙️ exastro-cdk CLI"]
+    end
+
+    subgraph ITA["Exastro IT Automation (ITA)"]
+        CONDUCTOR["Conductor\n(ワークフロー)"]
+
+        subgraph TEMPLATES["標準テンプレート"]
+            PARASHEET["パラメータシート"]
+            PLAYBOOKS["標準Role"]
+            MOVEMENT["Movement\n(実行単位)"]
+
+            BINDING["Movement-ロール紐付け"]
+            ASSIGN["代入値自動登録設定"]
+        end
+
+    end
+
+    SCHEMA -. "補完・バリデーション" .-> MANIFEST
+    MANIFEST -- "SSOT（唯一の真実）" --> CDK
+
+    %% Movement-ロール紐付け
+    MOVEMENT -.- BINDING
+    PLAYBOOKS -.- BINDING
+
+    CDK -- "1.1 init\nConductor作成" --> MOVEMENT
+    CDK -- "1.2 init\nConductor作成" --> CONDUCTOR
+    CDK -- "2.1 search\n検索・インポート" --> TEMPLATES
+
+    %% 代入値自動登録設定
+    ASSIGN -.- MOVEMENT
+    ASSIGN -.- PARASHEET
+
+    %% Conductor作成
+    MOVEMENT --> CONDUCTOR
+```
+
+</details>
 
 ### 将来の拡張ビジョン: 抽象化レイヤーとしての Exastro CDK
 
