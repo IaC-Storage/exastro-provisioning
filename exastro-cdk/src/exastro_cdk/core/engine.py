@@ -140,6 +140,11 @@ class CDKEngine:
         failed: list[tuple[str, str]] = []
 
         for movement in manifest.movements:
+            if movement.movement_id:
+                print(
+                    f"[skip] {movement.name} は登録済みです (movement_id: {movement.movement_id})"
+                )
+                continue
             try:
                 movement_id = client.create_movement(movement)
                 movement.movement_id = movement_id
@@ -157,13 +162,18 @@ class CDKEngine:
             for name, err in failed:
                 print(f"  - {name}: {err}")
         else:
-            conductor_id = client.create_conductor(
-                manifest.conductor, manifest.movements
-            )
-            manifest.conductor.conductor_id = conductor_id
-            print(
-                f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
-            )
+            if manifest.conductor.conductor_id:
+                print(
+                    f"[skip] {manifest.conductor.name} は登録済みです (conductor_id: {manifest.conductor.conductor_id})"
+                )
+            else:
+                conductor_id = client.create_conductor(
+                    manifest.conductor, manifest.movements
+                )
+                manifest.conductor.conductor_id = conductor_id
+                print(
+                    f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
+                )
 
         self._write_manifest(manifest)
 

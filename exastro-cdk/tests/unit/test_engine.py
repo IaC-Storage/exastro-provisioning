@@ -234,6 +234,79 @@ class TestSyncInitialItaStructure:
             _DUMMY_CONFIG.refresh_token,
         )
 
+    def test_skips_movement_with_existing_movement_id(
+        self, temp_project_dir: Path
+    ) -> None:
+        """movement_id が設定済みの Movement に対して create_movement は呼ばれない."""
+        manifest = ManifestModel(
+            workspace_id="test-workspace",
+            conductor=ConductorModel(name="Test Flow"),
+            movements=[
+                MovementModel(name="os_setup", movement_id="existing-uuid"),
+            ],
+        )
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+        mock_client.create_conductor.return_value = "mock-conductor-id"
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(manifest, _DUMMY_CONFIG)
+
+        mock_client.create_movement.assert_not_called()
+
+    def test_partial_skip_registers_only_new_movements(
+        self, temp_project_dir: Path
+    ) -> None:
+        """movement_id 設定済みの Movement はスキップされ、未設定分のみ登録される."""
+        manifest = ManifestModel(
+            workspace_id="test-workspace",
+            conductor=ConductorModel(name="Test Flow"),
+            movements=[
+                MovementModel(name="os_setup", movement_id="existing-uuid"),
+                MovementModel(name="apache_install"),
+            ],
+        )
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+        mock_client.create_movement.return_value = "new-uuid"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(manifest, _DUMMY_CONFIG)
+
+        assert mock_client.create_movement.call_count == 1
+        assert mock_client.create_movement.call_args == call(manifest.movements[1])
+
+    def test_skips_conductor_when_conductor_id_already_set(
+        self, temp_project_dir: Path
+    ) -> None:
+        """conductor_id が設定済みなら create_conductor は呼ばれない."""
+        manifest = ManifestModel(
+            workspace_id="test-workspace",
+            conductor=ConductorModel(
+                name="Test Flow", conductor_id="existing-conductor-id"
+            ),
+            movements=[
+                MovementModel(name="os_setup", movement_id="existing-uuid"),
+            ],
+        )
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(manifest, _DUMMY_CONFIG)
+
+        mock_client.create_conductor.assert_not_called()
+
 
 class TestRunInitProcessStage2:
     """run_init_process Stage2 の統合テスト."""
