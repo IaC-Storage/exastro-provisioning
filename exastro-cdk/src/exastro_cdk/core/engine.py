@@ -1,4 +1,5 @@
 # exastro-cdk/src/exastro_cdk/core/engine.py
+from dataclasses import asdict
 from pathlib import Path
 
 import requests
@@ -9,6 +10,15 @@ from exastro_cdk.core.config import ExastroConfig, load_config
 from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
 from exastro_cdk.services.ita_client import ITAClient
 from exastro_cdk.services.token import fetch_access_token
+
+
+def _strip_none(obj: object) -> object:
+    """dict/list を再帰的に走査して None 値のキーを除去する."""
+    if isinstance(obj, dict):
+        return {k: _strip_none(v) for k, v in obj.items() if v is not None}
+    if isinstance(obj, list):
+        return [_strip_none(item) for item in obj]
+    return obj
 
 
 class CDKEngine:
@@ -146,13 +156,25 @@ class CDKEngine:
             print(f"登録失敗: {len(failed)} 件のMovementが登録できませんでした。")
             for name, err in failed:
                 print(f"  - {name}: {err}")
-            return
+        else:
+            conductor_id = client.create_conductor(
+                manifest.conductor, manifest.movements
+            )
+            manifest.conductor.conductor_id = conductor_id
+            print(
+                f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
+            )
 
-        conductor_id = client.create_conductor(manifest.conductor, manifest.movements)
-        manifest.conductor.conductor_id = conductor_id
-        print(
-            f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
-        )
+        self._write_manifest(manifest)
+
+    def _write_manifest(self, manifest: ManifestModel) -> None:
+        """ManifestModel の現在の状態を manifest.yaml に書き戻す."""
+        data = _strip_none(asdict(manifest))
+        path = self.project_path / "manifest.yaml"
+        with open(path, "w", encoding="utf-8") as f:
+            yaml.dump(
+                data, f, allow_unicode=True, default_flow_style=False, sort_keys=False
+            )
 
     def _scaffold_local_files(self, manifest: ManifestModel) -> None:
         """マニフェストに基づいてローカルのディレクトリ構造を生成します."""

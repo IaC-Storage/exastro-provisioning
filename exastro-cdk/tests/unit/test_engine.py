@@ -91,6 +91,8 @@ class TestSyncInitialItaStructure:
         """各MovementにつきITAClientのcreate_movementが1回ずつ呼ばれる."""
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
+        mock_client.create_movement.return_value = "mock-movement-id"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
 
         with (
             patch(
@@ -111,6 +113,8 @@ class TestSyncInitialItaStructure:
         """manifest.workspace_id が config.workspace より優先してITAClientに渡される."""
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
+        mock_client.create_movement.return_value = "mock-movement-id"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
 
         with (
             patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
@@ -133,6 +137,8 @@ class TestSyncInitialItaStructure:
         )
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
+        mock_client.create_movement.return_value = "mock-movement-id"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
 
         with (
             patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
@@ -194,6 +200,8 @@ class TestSyncInitialItaStructure:
         """全 Movement が成功すれば create_conductor が呼ばれる."""
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
+        mock_client.create_movement.return_value = "mock-movement-id"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
 
         with (
             patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
@@ -209,6 +217,8 @@ class TestSyncInitialItaStructure:
         """fetch_access_token が config の値で呼ばれる."""
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
+        mock_client.create_movement.return_value = "mock-movement-id"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
 
         with (
             patch(
@@ -429,3 +439,101 @@ class TestLoadConfig:
 
         with pytest.raises(ConfigurationError, match="EXASTRO_BASE_URL"):
             load_config()
+
+
+class TestWriteManifest:
+    """_write_manifest のテスト."""
+
+    def test_writes_movement_id_to_yaml(self, temp_project_dir: Path) -> None:
+        """movement_id が manifest.yaml に書き込まれる."""
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            movements=[MovementModel(name="role_a", movement_id="uuid-001")],
+        )
+        CDKEngine(temp_project_dir)._write_manifest(manifest)
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "uuid-001" in content
+
+    def test_omits_none_movement_id(self, temp_project_dir: Path) -> None:
+        """movement_id が None の場合、YAML には出力されない."""
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            movements=[MovementModel(name="role_a", movement_id=None)],
+        )
+        CDKEngine(temp_project_dir)._write_manifest(manifest)
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "movement_id" not in content
+
+    def test_omits_none_conductor_id(self, temp_project_dir: Path) -> None:
+        """conductor_id が None の場合、YAML には出力されない."""
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            conductor=ConductorModel(name="c", conductor_id=None),
+            movements=[],
+        )
+        CDKEngine(temp_project_dir)._write_manifest(manifest)
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "conductor_id" not in content
+
+    def test_roundtrip_preserves_ids(self, temp_project_dir: Path) -> None:
+        """書き戻し→再ロードで movement_id と conductor_id が復元される."""
+        engine = CDKEngine(temp_project_dir)
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            conductor=ConductorModel(name="c", conductor_id="c-uuid"),
+            movements=[MovementModel(name="role_a", movement_id="m-uuid")],
+        )
+        engine._write_manifest(manifest)
+        reloaded = engine._load_and_validate(temp_project_dir / "manifest.yaml")
+        assert reloaded.movements[0].movement_id == "m-uuid"
+        assert reloaded.conductor.conductor_id == "c-uuid"
+
+
+class TestSyncWritesBackManifest:
+    """_sync_initial_ita_structure による manifest.yaml 書き戻しのテスト."""
+
+    def test_writes_movement_id_to_manifest_yaml(
+        self, temp_project_dir: Path, mock_manifest: ManifestModel
+    ) -> None:
+        """ITA登録後に movement_id が manifest.yaml に書き込まれる."""
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+        mock_client.create_movement.return_value = "new-uuid"
+        mock_client.create_conductor.return_value = "mock-conductor-id"
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(mock_manifest, _DUMMY_CONFIG)
+
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "new-uuid" in content
+
+    def test_writes_partial_ids_when_some_movements_fail(
+        self, temp_project_dir: Path
+    ) -> None:
+        """一部の Movement 登録が失敗しても、成功分の movement_id は書き込まれる."""
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            conductor=ConductorModel(name="c"),
+            movements=[
+                MovementModel(name="os_setup"),
+                MovementModel(name="apache_install"),
+            ],
+        )
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+        mock_client.create_movement.side_effect = [
+            requests.HTTPError("499"),
+            "success-uuid",
+        ]
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(manifest, _DUMMY_CONFIG)
+
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "success-uuid" in content
