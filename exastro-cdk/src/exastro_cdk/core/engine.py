@@ -5,7 +5,7 @@ import yaml  # type: ignore[import-untyped]
 from jinja2 import Environment, FileSystemLoader
 
 from exastro_cdk.core.config import ExastroConfig, load_config
-from exastro_cdk.models.manifest import ManifestModel, MovementModel
+from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
 from exastro_cdk.services.ita_client import ITAClient
 from exastro_cdk.services.token import fetch_access_token
 
@@ -86,9 +86,15 @@ class CDKEngine:
         # 現状の dataclass モデルを使用してマッピング
         # 本格的なバリデーションには Pydantic への移行を推奨
         movements = [MovementModel(**m) for m in data.get("movements", [])]
+        conductor_data = data.get("conductor", {})
+        conductor = (
+            ConductorModel(**conductor_data)
+            if conductor_data
+            else ConductorModel(name="Default Conductor")
+        )
         return ManifestModel(
             workspace_id=data.get("workspace_id"),
-            conductor=data.get("conductor", {}),
+            conductor=conductor,
             movements=movements,
         )
 
@@ -128,6 +134,12 @@ class CDKEngine:
         print(f"登録完了: {len(registered)} 件のMovementをITAに登録しました。")
         for name, mid in registered:
             print(f"  - {name} (movement_id: {mid})")
+
+        conductor_id = client.create_conductor(manifest.conductor, manifest.movements)
+        manifest.conductor.conductor_id = conductor_id
+        print(
+            f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
+        )
 
     def _scaffold_local_files(self, manifest: ManifestModel) -> None:
         """マニフェストに基づいてローカルのディレクトリ構造を生成します."""

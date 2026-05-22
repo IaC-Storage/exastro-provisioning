@@ -6,7 +6,7 @@
 |---|---|---|
 | `exastro-cdk init` | 実装完了 | Movement 登録まで動作確認済み（単体テスト追加済み） |
 | `movement.py` | 実装済み | `MovementResource.create()` 動作可能・単体テスト追加済み |
-| `conductor.py` | スタブのみ | URL/ボディマッピング未実装、`ConductorModel`未定義 |
+| `conductor.py` | 実装済み | `ConductorModel`定義済み・ITA APIマッピング実装済み・単体テスト追加済み |
 | `apply.py` (sync) | 空 | `app = typer.Typer()` のみ |
 
 ---
@@ -25,12 +25,12 @@
 
 ### 3. `conductor.py` の実装
 
-- [ ] 3-a. 学習用テスト (`tests/api/conductor/`) を作成し、Conductor登録の動作検証環境を整備
-- [ ] 3-b. `ConductorModel` を `models/manifest.py` に定義
-- [ ] 3-c. `manifest.yaml` に `conductor` ブロックのフィールドを反映 (`ManifestModel` 更新)
-- [ ] 3-d. `ConductorResource.create()` の ITA API エンドポイント・ボディマッピングを実装
-- [ ] 3-e. `conductor.py` の TODO を解消（`dict` から `ConductorModel` に型切り替え）
-- [ ] 3-f. Movement先作成 → Conductor作成の依存関係制御を実装
+- [x] 3-a. 学習用テスト (`tests/api/conductor/`) を作成し、Conductor登録の動作検証環境を整備（完了: PR #10）
+- [x] 3-b. `ConductorModel` を `models/manifest.py` に定義（完了: Issue #11）
+- [x] 3-c. `manifest.yaml` に `conductor` ブロックのフィールドを反映 (`ManifestModel` 更新)（完了: Issue #11）
+- [x] 3-d. `ConductorResource.create()` の ITA API エンドポイント・ボディマッピングを実装（完了: Issue #11）
+- [x] 3-e. `conductor.py` の TODO を解消（`dict` から `ConductorModel` に型切り替え）（完了: Issue #11）
+- [x] 3-f. Movement先作成 → Conductor作成の依存関係制御を実装（完了: Issue #11）
 
 ### 4. `exastro-cdk sync` でConductor作成ができる
 

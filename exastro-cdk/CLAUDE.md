@@ -102,11 +102,18 @@ class MovementModel:
     description: str = ""
     orchestrator: str = "ansible_role"        # ansible_role / ansible_legacy / ansible_pioneer / terraform_cloud_ep
     host_specific_format: str = "IP"
+    movement_id: str | None = None            # ITA 登録後に払い出される UUID
+
+@dataclass
+class ConductorModel:
+    name: str
+    description: str = ""
+    conductor_id: str | None = None           # ITA 登録後に払い出される UUID
 
 @dataclass
 class ManifestModel:
     workspace_id: str
-    conductor: dict[str, Any] = {}
+    conductor: ConductorModel = ConductorModel(name="Default Conductor")
     movements: list[MovementModel] = []
 ```
 
@@ -160,7 +167,7 @@ _ORCHESTRATOR_MENU = {
 |---|---|
 | `exastro-cdk init`（Movement 登録まで） | ✅ 実装・テスト済み |
 | `MovementResource.create()` | ✅ 実装・テスト済み |
-| `ConductorResource.create()` | 🚧 スタブ（Task 3 で実装） |
+| `ConductorResource.create()` | ✅ 実装・テスト済み |
 | `exastro-cdk apply / sync` | 🚧 未実装（Task 4 で実装） |
 
 詳細は [docs/01_FoundationPhase/task_list.md](docs/01_FoundationPhase/task_list.md) を参照。

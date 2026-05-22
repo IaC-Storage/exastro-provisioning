@@ -4,7 +4,7 @@
 
 import requests
 
-from exastro_cdk.models.manifest import MovementModel
+from exastro_cdk.models.manifest import ConductorModel, MovementModel
 from exastro_cdk.services.resources import ConductorResource, MovementResource
 
 
@@ -46,6 +46,8 @@ class ITAClient:
         """MovementをITAに登録し、払い出された movement_id を返す."""
         return self.movement.create(movement)
 
-    def create_conductor(self, conductor: dict) -> None:
-        """ConductorをITAに登録する."""
-        self.conductor.create(conductor)
+    def create_conductor(
+        self, conductor: ConductorModel, movements: list[MovementModel]
+    ) -> str:
+        """ConductorをITAに登録し、払い出された conductor_class_id を返す."""
+        return self.conductor.create(conductor, movements)

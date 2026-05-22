@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from typing import Any
 
 
 @dataclass
@@ -14,9 +13,20 @@ class MovementModel:
 
 
 @dataclass
+class ConductorModel:
+    """Conductorの定義モデル."""
+
+    name: str
+    description: str = ""
+    conductor_id: str | None = None
+
+
+@dataclass
 class ManifestModel:
     """マニフェストの定義モデル."""
 
     workspace_id: str
-    conductor: dict[str, Any] = field(default_factory=dict)
+    conductor: ConductorModel = field(
+        default_factory=lambda: ConductorModel(name="Default Conductor")
+    )
     movements: list[MovementModel] = field(default_factory=list)
