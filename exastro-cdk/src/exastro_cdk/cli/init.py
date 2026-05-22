@@ -1,4 +1,5 @@
 # exastro-cdk/src/exastro_cdk/cli/init.py
+import json
 from pathlib import Path
 from typing import Annotated
 
@@ -50,7 +51,13 @@ def project(
     except requests.HTTPError as e:
         rprint(f"[bold red]HTTP Error:[/bold red] {e}")
         if e.response is not None:
-            rprint(f"[dim]Response body:[/dim] {e.response.text}")
+            try:
+                body = json.loads(e.response.text)
+                rprint(
+                    f"[dim]Response body:[/dim] {json.dumps(body, ensure_ascii=False, indent=2)}"
+                )
+            except ValueError:
+                rprint(f"[dim]Response body:[/dim] {e.response.text}")
         raise typer.Exit(code=1) from e
     except Exception as e:
         rprint(f"[bold red]Error:[/bold red] {e}")
