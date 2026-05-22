@@ -1,4 +1,8 @@
+import logging
+
 import requests
+
+logger = logging.getLogger(__name__)
 
 
 def fetch_access_token(base_url: str, organization: str, refresh_token: str) -> str:
@@ -16,6 +20,7 @@ def fetch_access_token(base_url: str, organization: str, refresh_token: str) -> 
         requests.HTTPError: トークン交換APIがエラーを返した場合
     """
     endpoint = f"{base_url}/auth/realms/{organization}/protocol/openid-connect/token"
+    logger.debug("Fetching access token from %s", endpoint)
     resp = requests.post(
         endpoint,
         data={
@@ -24,5 +29,7 @@ def fetch_access_token(base_url: str, organization: str, refresh_token: str) -> 
             "refresh_token": refresh_token,
         },
     )
+    logger.debug("Token response status: %s", resp.status_code)
     resp.raise_for_status()
+    logger.debug("Access token acquired successfully")
     return resp.json()["access_token"]

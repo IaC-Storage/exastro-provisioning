@@ -2,6 +2,7 @@
 # ITA上の Movement リソースに対するCRUD操作を担当する
 
 import json
+import logging
 from pathlib import Path
 
 import requests
@@ -24,6 +25,8 @@ _ORCHESTRATOR_LABEL = {
 }
 
 _TEMPLATE_ROOT = Path(__file__).parent.parent.parent / "templates"
+
+logger = logging.getLogger(__name__)
 
 
 class MovementResource:
@@ -86,7 +89,12 @@ class MovementResource:
         )
 
         body = json.loads(rendered)
+
+        logger.debug("POST %s", url)
+        logger.debug("Request body: %s", json.dumps(body, ensure_ascii=False))
         response = self._session.post(url, json=body)
+        logger.debug("Response status: %s", response.status_code)
+        logger.debug("Response body: %s", response.text)
         response.raise_for_status()
         data = response.json().get("data") or []
         return data[0]["parameter"]["movement_id"]

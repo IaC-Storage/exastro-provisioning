@@ -1,6 +1,8 @@
 # exastro-cdk/src/exastro_cdk/main.py
 # CLIエントリーポイント (Typer/Click)
 
+import logging
+
 import typer
 
 from exastro_cdk.cli import apply, build, init
@@ -25,6 +27,15 @@ app.add_typer(
 )
 
 
+def _configure_debug_logging() -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+    pkg_logger = logging.getLogger("exastro_cdk")
+    pkg_logger.setLevel(logging.DEBUG)
+    if not pkg_logger.handlers:
+        pkg_logger.addHandler(handler)
+
+
 # バージョン表示用のコールバック
 def version_callback(value: bool) -> None:
     """バージョン情報を表示するコールバック."""
@@ -44,9 +55,15 @@ def main(
         is_eager=True,
         help="バージョン情報を表示",
     ),
-):
+    debug: bool = typer.Option(
+        False,
+        "--debug",
+        help="HTTPリクエスト/レスポンスの詳細をデバッグ出力する",
+    ),
+) -> None:
     """Exastro CDK - Single Source of Truth for Exastro IT Automation."""
-    pass
+    if debug:
+        _configure_debug_logging()
 
 
 if __name__ == "__main__":

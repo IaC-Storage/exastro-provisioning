@@ -1,12 +1,24 @@
+import logging
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from typer.testing import CliRunner
 
 from exastro_cdk.main import app
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def reset_pkg_logger() -> Generator[None, None, None]:
+    """各テスト後に exastro_cdk ロガーの状態をリセットする."""
+    yield
+    pkg_logger = logging.getLogger("exastro_cdk")
+    pkg_logger.setLevel(logging.NOTSET)
+    pkg_logger.handlers.clear()
 
 
 def test_init_command_args():
@@ -83,3 +95,39 @@ def test_init_with_nonexistent_env_file_fails(missing_env_file: str):
     with runner.isolated_filesystem():
         result = runner.invoke(app, ["init", ".", "--env-file", missing_env_file])
         assert result.exit_code != 0
+
+
+def test_debug_flag_configures_logging() -> None:
+    """--debug フラグを渡すと exastro_cdk ロガーが DEBUG レベルになる."""
+    with runner.isolated_filesystem():
+        with patch("exastro_cdk.cli.init.CDKEngine") as mock_cls:
+            mock_cls.return_value.run_init_process.return_value = None
+            runner.invoke(app, ["--debug", "init", "."])
+
+    assert logging.getLogger("exastro_cdk").level == logging.DEBUG
+
+
+def test_no_debug_flag_does_not_configure_logging() -> None:
+    """--debug なしでは exastro_cdk ロガーのレベルが変わらない."""
+    with runner.isolated_filesystem():
+        runner.invoke(app, ["init", "."])
+
+    assert logging.getLogger("exastro_cdk").level == logging.NOTSET
+
+
+def test_http_error_shows_response_body() -> None:
+    """HTTPError 発生時に ITA の response body が出力される."""
+    with runner.isolated_filesystem():
+        with patch("exastro_cdk.cli.init.CDKEngine") as mock_cls:
+            mock_response = MagicMock()
+            mock_response.text = (
+                '{"result": "999-99999", "message": "ITA error detail"}'
+            )
+            err = requests.HTTPError("499 Client Error")
+            err.response = mock_response
+            mock_cls.return_value.run_init_process.side_effect = err
+
+            result = runner.invoke(app, ["init", "."])
+
+    assert result.exit_code == 1
+    assert "ITA error detail" in result.output
