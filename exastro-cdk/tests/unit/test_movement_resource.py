@@ -146,7 +146,9 @@ class TestMovementResourceLogging:
     ) -> None:
         """HTTPError 時でも raise_for_status() 前に response body がログに残る."""
         mock_session = _make_mock_session()
-        mock_session.post.return_value.text = '{"message": "ITA error detail"}'
+        mock_session.post.return_value.json.return_value = {
+            "message": "ITA error detail"
+        }
         mock_session.post.return_value.raise_for_status.side_effect = (
             requests.HTTPError("499")
         )

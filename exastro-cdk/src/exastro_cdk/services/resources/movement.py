@@ -94,7 +94,13 @@ class MovementResource:
         logger.debug("Request body: %s", json.dumps(body, ensure_ascii=False))
         response = self._session.post(url, json=body)
         logger.debug("Response status: %s", response.status_code)
-        logger.debug("Response body: %s", response.text)
+        try:
+            logger.debug(
+                "Response body: %s",
+                json.dumps(response.json(), ensure_ascii=False, indent=2),
+            )
+        except ValueError:
+            logger.debug("Response body: %s", response.text)
         response.raise_for_status()
         data = response.json().get("data") or []
         return data[0]["parameter"]["movement_id"]
