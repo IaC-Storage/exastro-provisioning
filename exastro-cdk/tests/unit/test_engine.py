@@ -6,7 +6,7 @@ import requests
 
 from exastro_cdk.core.config import ConfigurationError, ExastroConfig, load_config
 from exastro_cdk.core.engine import CDKEngine
-from exastro_cdk.models.manifest import ManifestModel, MovementModel
+from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
 
 _DUMMY_CONFIG = ExastroConfig(
     base_url="http://localhost:30080",
@@ -29,7 +29,7 @@ def mock_manifest() -> ManifestModel:
     """テスト用 ManifestModel."""
     return ManifestModel(
         workspace_id="test-workspace",
-        conductor={"name": "Test Flow", "description": "Desc"},
+        conductor=ConductorModel(name="Test Flow", description="Desc"),
         movements=[
             MovementModel(name="test_role_1", description="desc 1"),
             MovementModel(name="test_role_2", description="desc 2"),
@@ -232,7 +232,8 @@ class TestLoadAndValidate:
 
         assert result.workspace_id == "minimal-ws"
         assert result.movements == []
-        assert result.conductor == {}
+        assert isinstance(result.conductor, ConductorModel)
+        assert result.conductor.name == "Default Conductor"
 
     def test_uses_default_orchestrator(self, temp_project_dir: Path) -> None:
         """Orchestrator 未指定の Movement は デフォルト値 'ansible_role' になる."""
