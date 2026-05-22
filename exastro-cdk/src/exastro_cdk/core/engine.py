@@ -1,10 +1,11 @@
 # exastro-cdk/src/exastro_cdk/core/engine.py
+import os
 from dataclasses import asdict
 from pathlib import Path
 
-import requests
 import yaml  # type: ignore[import-untyped]
 from jinja2 import Environment, FileSystemLoader
+from rich import print as rprint
 
 from exastro_cdk.core.config import ExastroConfig, load_config
 from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
@@ -48,7 +49,8 @@ class CDKEngine:
             # 存在しない場合はテンプレートから作成
             # TODO: 将来的には対話型(Interactive)で workspace_id 等を受け取る
             self._create_manifest(
-                workspace_id="new-workspace", conductor_name="Default Conductor"
+                workspace_id=os.getenv("EXASTRO_WORKSPACE", "new-workspace"),
+                conductor_name="Default Conductor",
             )
 
             return  # ここで終了。次のステップはユーザーが manifest.yaml を編集してから実行する想定
@@ -140,30 +142,46 @@ class CDKEngine:
         failed: list[tuple[str, str]] = []
 
         for movement in manifest.movements:
+            if movement.movement_id:
+                rprint(
+                    f"[dim][skip][/dim] {movement.name} は登録済みです (movement_id: {movement.movement_id})"
+                )
+                continue
             try:
                 movement_id = client.create_movement(movement)
                 movement.movement_id = movement_id
                 registered.append((movement.name, movement_id))
-            except requests.HTTPError as e:
-                print(f"[warn] {movement.name} の登録に失敗しました: {e}")
+            except Exception as e:
+                rprint(
+                    f"[yellow][warn][/yellow] {movement.name} の登録に失敗しました: {e}"
+                )
                 failed.append((movement.name, str(e)))
 
-        print(f"登録完了: {len(registered)} 件のMovementをITAに登録しました。")
+        rprint(
+            f"[green]登録完了:[/green] {len(registered)} 件のMovementをITAに登録しました。"
+        )
         for name, mid in registered:
-            print(f"  - {name} (movement_id: {mid})")
+            rprint(f"  - {name} (movement_id: {mid})")
 
         if failed:
-            print(f"登録失敗: {len(failed)} 件のMovementが登録できませんでした。")
+            rprint(
+                f"[red]登録失敗:[/red] {len(failed)} 件のMovementが登録できませんでした。"
+            )
             for name, err in failed:
-                print(f"  - {name}: {err}")
+                rprint(f"  - {name}: {err}")
         else:
-            conductor_id = client.create_conductor(
-                manifest.conductor, manifest.movements
-            )
-            manifest.conductor.conductor_id = conductor_id
-            print(
-                f"Conductor 登録完了: {manifest.conductor.name} (conductor_id: {conductor_id})"
-            )
+            if manifest.conductor.conductor_id:
+                rprint(
+                    f"[dim][skip][/dim] {manifest.conductor.name} は登録済みです (conductor_id: {manifest.conductor.conductor_id})"
+                )
+            else:
+                conductor_id = client.create_conductor(
+                    manifest.conductor, manifest.movements
+                )
+                manifest.conductor.conductor_id = conductor_id
+                rprint(
+                    f"[green]Conductor 登録完了:[/green] {manifest.conductor.name} (conductor_id: {conductor_id})"
+                )
 
         self._write_manifest(manifest)
 
