@@ -195,7 +195,9 @@ class TestConductorResourceLogging:
     ) -> None:
         """HTTPError 時でも raise_for_status() 前に response body がログに残る."""
         mock_session = _make_mock_session()
-        mock_session.post.return_value.text = '{"message": "conductor error detail"}'
+        mock_session.post.return_value.json.return_value = {
+            "message": "conductor error detail"
+        }
         mock_session.post.return_value.raise_for_status.side_effect = (
             requests.HTTPError("499")
         )
