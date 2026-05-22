@@ -145,20 +145,63 @@ class TestSyncInitialItaStructure:
         _, kwargs = patched_client.call_args
         assert kwargs["workspace_id"] == "test-ws"  # config の値
 
-    def test_http_error_propagates(
-        self, temp_project_dir: Path, mock_manifest: ManifestModel
+    def test_http_error_on_first_movement_continues_to_next(
+        self, temp_project_dir: Path
     ) -> None:
-        """ITA APIがエラーを返した場合、HTTPError がそのまま伝播する."""
+        """1件目の登録が HTTPError でも、2件目以降の create_movement が呼ばれる."""
+        manifest = ManifestModel(
+            workspace_id="test-workspace",
+            conductor=ConductorModel(name="Test Flow"),
+            movements=[
+                MovementModel(name="os_setup"),
+                MovementModel(name="apache_install"),
+            ],
+        )
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
-        mock_client.create_movement.side_effect = requests.HTTPError("500 Server Error")
+        mock_client.create_movement.side_effect = [
+            requests.HTTPError("499"),
+            "movement-id-2",
+        ]
 
         with (
             patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
             patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
         ):
-            with pytest.raises(requests.HTTPError):
-                engine._sync_initial_ita_structure(mock_manifest, _DUMMY_CONFIG)
+            engine._sync_initial_ita_structure(manifest, _DUMMY_CONFIG)
+
+        assert mock_client.create_movement.call_count == 2
+
+    def test_conductor_skipped_when_any_movement_fails(
+        self, temp_project_dir: Path, mock_manifest: ManifestModel
+    ) -> None:
+        """登録失敗の Movement があれば create_conductor は呼ばれない."""
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+        mock_client.create_movement.side_effect = requests.HTTPError("499")
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(mock_manifest, _DUMMY_CONFIG)
+
+        mock_client.create_conductor.assert_not_called()
+
+    def test_conductor_called_when_all_movements_succeed(
+        self, temp_project_dir: Path, mock_manifest: ManifestModel
+    ) -> None:
+        """全 Movement が成功すれば create_conductor が呼ばれる."""
+        engine = CDKEngine(temp_project_dir)
+        mock_client = MagicMock()
+
+        with (
+            patch("exastro_cdk.core.engine.fetch_access_token", return_value="tok"),
+            patch("exastro_cdk.core.engine.ITAClient", return_value=mock_client),
+        ):
+            engine._sync_initial_ita_structure(mock_manifest, _DUMMY_CONFIG)
+
+        mock_client.create_conductor.assert_called_once()
 
     def test_fetch_access_token_called_with_config_values(
         self, temp_project_dir: Path, mock_manifest: ManifestModel
