@@ -1,6 +1,7 @@
 # exastro-cdk/src/exastro_cdk/core/engine.py
 from pathlib import Path
 
+import requests
 import yaml  # type: ignore[import-untyped]
 from jinja2 import Environment, FileSystemLoader
 
@@ -125,15 +126,27 @@ class CDKEngine:
             access_token=access_token,
         )
 
-        registered: list[tuple[str, str]] = []  # (name, movement_id)
+        registered: list[tuple[str, str]] = []
+        failed: list[tuple[str, str]] = []
+
         for movement in manifest.movements:
-            movement_id = client.create_movement(movement)
-            movement.movement_id = movement_id
-            registered.append((movement.name, movement_id))
+            try:
+                movement_id = client.create_movement(movement)
+                movement.movement_id = movement_id
+                registered.append((movement.name, movement_id))
+            except requests.HTTPError as e:
+                print(f"[warn] {movement.name} の登録に失敗しました: {e}")
+                failed.append((movement.name, str(e)))
 
         print(f"登録完了: {len(registered)} 件のMovementをITAに登録しました。")
         for name, mid in registered:
             print(f"  - {name} (movement_id: {mid})")
+
+        if failed:
+            print(f"登録失敗: {len(failed)} 件のMovementが登録できませんでした。")
+            for name, err in failed:
+                print(f"  - {name}: {err}")
+            return
 
         conductor_id = client.create_conductor(manifest.conductor, manifest.movements)
         manifest.conductor.conductor_id = conductor_id
