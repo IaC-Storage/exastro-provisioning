@@ -15,6 +15,8 @@
 
 """
 
+import pytest
+
 PLAYBOOK_FILES_MENU = "playbook_files"
 
 
@@ -117,3 +119,49 @@ class TestPlaybookFilesRead:
 
         for record in records:
             print(json.dumps(record, ensure_ascii=False, indent=2))
+
+    def test_partial_match_operator_returns_records(self, api_client, ita_url):
+        """「~」プレフィックスで部分一致フィルタが機能し、結果が 1 件以上返ること.
+
+        NORMAL オペレータに "~" を先頭に付けると部分一致になることを確認する。
+        """
+        url = ita_url("menu", PLAYBOOK_FILES_MENU, "filter")
+        filter_body = {
+            "playbook_name": {"NORMAL": "~[Exastro"},  # 部分一致: "[Exastro" を含む名前
+        }
+        resp = api_client.post(url + "?file=no", json=filter_body)
+        assert resp.status_code == 200, (
+            f"Expected 200, got {resp.status_code}\n{resp.text}"
+        )
+        body = resp.json()
+        assert body.get("result") == "000-00000", (
+            f"Unexpected result: {body.get('result')}\nfull response: {body}"
+        )
+        records = body.get("data") or []
+        assert len(records) > 0, (
+            "部分一致フィルタ (NORMAL: ~[Exastro) でレコードが 0 件でした。\n"
+            "テスト環境に '[Exastro' を含む Playbook 素材が登録されているか確認してください。"
+        )
+        print(f"\n部分一致フィルタで {len(records)} 件ヒット")
+
+    def test_partial_match_result_names_contain_keyword(self, api_client, ita_url):
+        """部分一致フィルタの結果が、キーワードを名前に含むレコードだけであること.
+
+        フィルタが正しく機能しており、無関係なレコードを返さないことを確認する。
+        """
+        keyword = "[Exastro"
+        url = ita_url("menu", PLAYBOOK_FILES_MENU, "filter")
+        filter_body = {"playbook_name": {"NORMAL": f"~{keyword}"}}
+        resp = api_client.post(url + "?file=no", json=filter_body)
+        assert resp.status_code == 200, (
+            f"Expected 200, got {resp.status_code}\n{resp.text}"
+        )
+        records = resp.json().get("data") or []
+        if not records:
+            pytest.skip("部分一致フィルタの結果が 0 件のためスキップ")
+        for record in records:
+            name = record.get("parameter", {}).get("playbook_name", "")
+            assert keyword in name, (
+                f"フィルタ結果に '{keyword}' を含まないレコードが含まれています: {name}"
+            )
+        print(f"\n全 {len(records)} 件が '{keyword}' を含む名前でした ✓")
