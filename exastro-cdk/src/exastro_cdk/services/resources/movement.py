@@ -102,5 +102,5 @@ class MovementResource:
         except ValueError:
             logger.debug("Response body: %s", response.text)
         response.raise_for_status()
-        data = response.json().get("data") or {}
-        return data["IdList"][0]
+        data = response.json().get("data") or []
+        return data[0]["parameter"]["movement_id"]
