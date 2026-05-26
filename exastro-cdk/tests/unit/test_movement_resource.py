@@ -20,7 +20,15 @@ def _make_mock_session() -> MagicMock:
     session.post.return_value.raise_for_status = MagicMock()
     session.post.return_value.json.return_value = {
         "result": "000-00000",
-        "data": [{"parameter": {"movement_id": "test-uuid-1234"}}],
+        "message": "SUCCESS",
+        "data": {
+            "IdList": ["test-uuid-1234"],
+            "Register": 1,
+            "Update": 0,
+            "Delete": 0,
+            "Restore": 0,
+            "Discard": 0,
+        },
     }
     return session
 
