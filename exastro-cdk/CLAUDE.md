@@ -14,6 +14,15 @@ cp .env.example .env             # 接続情報を設定（EXASTRO_BASE_URL, EXA
 
 ---
 
+## ルール
+
+- Issueは必ず `.github/ISSUE_TEMPLATE/` ディレクトリにあるテンプレートを参照してから起票すること
+- Issueは必ずブランチを切ってから実装し、プルリクエストを作成すること（例: `feature/init-command`）
+- 機能を実装したら必ず `docs/features` ディレクトリ内の該当ドキュメントを更新すること
+
+
+---
+
 ## よく使うコマンド
 
 ```bash
