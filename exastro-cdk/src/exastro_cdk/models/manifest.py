@@ -10,6 +10,7 @@ class MovementModel:
     orchestrator: str = "ansible_role"
     host_specific_format: str = "IP"  # "IP" or "ホスト名" (TODO)
     movement_id: str | None = None
+    playbooks: list[str] = field(default_factory=list)
 
 
 @dataclass

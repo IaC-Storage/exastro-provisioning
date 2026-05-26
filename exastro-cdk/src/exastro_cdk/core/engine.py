@@ -14,9 +14,9 @@ from exastro_cdk.services.token import fetch_access_token
 
 
 def _strip_none(obj: object) -> object:
-    """dict/list を再帰的に走査して None 値のキーを除去する."""
+    """dict/list を再帰的に走査して None 値および空リストのキーを除去する."""
     if isinstance(obj, dict):
-        return {k: _strip_none(v) for k, v in obj.items() if v is not None}
+        return {k: _strip_none(v) for k, v in obj.items() if v is not None and v != []}
     if isinstance(obj, list):
         return [_strip_none(item) for item in obj]
     return obj

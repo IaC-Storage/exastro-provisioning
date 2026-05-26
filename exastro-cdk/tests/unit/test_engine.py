@@ -561,6 +561,29 @@ class TestWriteManifest:
         assert reloaded.movements[0].movement_id == "m-uuid"
         assert reloaded.conductor.conductor_id == "c-uuid"
 
+    def test_omits_empty_playbooks(self, temp_project_dir: Path) -> None:
+        """Playbooks が空リストの場合、YAML には出力されない."""
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            movements=[MovementModel(name="role_a", playbooks=[])],
+        )
+        CDKEngine(temp_project_dir)._write_manifest(manifest)
+        content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
+        assert "playbooks" not in content
+
+    def test_roundtrip_preserves_playbooks(self, temp_project_dir: Path) -> None:
+        """Playbooks フィールドが書き戻し→再ロードで正しく復元される."""
+        engine = CDKEngine(temp_project_dir)
+        manifest = ManifestModel(
+            workspace_id="test-ws",
+            movements=[
+                MovementModel(name="role_a", playbooks=["site.yml", "setup.yml"])
+            ],
+        )
+        engine._write_manifest(manifest)
+        reloaded = engine._load_and_validate(temp_project_dir / "manifest.yaml")
+        assert reloaded.movements[0].playbooks == ["site.yml", "setup.yml"]
+
 
 class TestSyncWritesBackManifest:
     """_sync_initial_ita_structure による manifest.yaml 書き戻しのテスト."""
