@@ -63,7 +63,8 @@ class MovementResource:
             ITA が払い出した movement_id（UUID文字列）
 
         Raises:
-            KeyError: movement.orchestrator が未知のオーケストレータ種別の場合、またはレスポンスに movement_id が含まれない場合
+            KeyError: movement.orchestrator が未知のオーケストレータ種別の場合、またはレスポンスの data.IdList が存在しない場合
+            IndexError: ITA レスポンスの IdList が空の場合
             requests.HTTPError: APIがエラーレスポンスを返した場合
         """
         orchestrator = getattr(movement, "orchestrator", "ansible_legacy")
@@ -102,5 +103,4 @@ class MovementResource:
         except ValueError:
             logger.debug("Response body: %s", response.text)
         response.raise_for_status()
-        data = response.json().get("data") or []
-        return data[0]["parameter"]["movement_id"]
+        return response.json()["data"]["IdList"][0]
