@@ -2,5 +2,11 @@
 from exastro_cdk.services.resources.conductor import ConductorResource
 from exastro_cdk.services.resources.movement import MovementResource
 from exastro_cdk.services.resources.playbook_files import PlaybookFilesResource
+from exastro_cdk.services.resources.playbook_link import PlaybookLinkResource
 
-__all__ = ["MovementResource", "ConductorResource", "PlaybookFilesResource"]
+__all__ = [
+    "MovementResource",
+    "ConductorResource",
+    "PlaybookFilesResource",
+    "PlaybookLinkResource",
+]
