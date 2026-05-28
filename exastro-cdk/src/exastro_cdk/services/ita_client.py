@@ -7,6 +7,7 @@ import requests
 from exastro_cdk.models.manifest import ConductorModel, MovementModel
 from exastro_cdk.services.resources import (
     ConductorResource,
+    MovementListResource,
     MovementResource,
     PlaybookFilesResource,
     PlaybookLinkResource,
@@ -59,6 +60,15 @@ class ITAClient:
             orchestrator: PlaybookLinkResource(session, ita_base_url, menu)
             for orchestrator, menu in _PLAYBOOK_LINK_MENUS.items()
         }
+        self._movement_lists = {
+            orchestrator: MovementListResource(session, ita_base_url, orchestrator)
+            for orchestrator in [
+                "ansible_role",
+                "ansible_legacy",
+                "ansible_pioneer",
+                "terraform_cloud_ep",
+            ]
+        }
 
     def create_movement(self, movement: MovementModel) -> str:
         """MovementをITAに登録し、払い出された movement_id を返す."""
@@ -73,6 +83,21 @@ class ITAClient:
     def search_playbooks(self, keyword: str) -> list[dict]:
         """Playbook素材集をキーワードで部分一致検索する."""
         return self.playbook_files.search(keyword)
+
+    def search_movements(self, keyword: str, limit: int = 20) -> list[dict]:
+        """Movement 一覧をキーワードで検索して返す（全オーケストレータ対象、最大 limit 件）.
+
+        Args:
+            keyword: 検索キーワード（movement_name に部分一致）。空文字の場合は全件取得。
+            limit: 返却件数の上限。
+
+        Returns:
+            マッチした Movement の parameter 辞書リスト（最大 limit 件）.
+        """
+        results: list[dict] = []
+        for resource in self._movement_lists.values():
+            results.extend(resource.search(keyword))
+        return results[:limit]
 
     def link_playbook(
         self, movement_id: str, playbook_id: str, orchestrator: str
