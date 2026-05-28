@@ -88,7 +88,7 @@ class TestMovementResourceCreate:
             requests.HTTPError("500 Internal Server Error")
         )
         resource = _make_resource(mock_session)
-        movement = MovementModel(name="role_a")
+        movement = MovementModel(name="role_a", orchestrator="ansible_role")
 
         with pytest.raises(requests.HTTPError):
             resource.create(movement)
@@ -106,7 +106,7 @@ class TestMovementResourceCreate:
         """POST 成功後に raise_for_status() が呼ばれる."""
         mock_session = _make_mock_session()
         resource = _make_resource(mock_session)
-        movement = MovementModel(name="role_b")
+        movement = MovementModel(name="role_b", orchestrator="ansible_role")
 
         resource.create(movement)
 
@@ -116,7 +116,9 @@ class TestMovementResourceCreate:
         """movement.description が remarks として JSON ボディに渡される."""
         mock_session = _make_mock_session()
         resource = _make_resource(mock_session)
-        movement = MovementModel(name="role_c", description="テスト説明")
+        movement = MovementModel(
+            name="role_c", orchestrator="ansible_role", description="テスト説明"
+        )
 
         resource.create(movement)
 
@@ -128,7 +130,7 @@ class TestMovementResourceCreate:
         """POST レスポンスから movement_id を抽出して返却する."""
         mock_session = _make_mock_session()
         resource = _make_resource(mock_session)
-        movement = MovementModel(name="os_setup")
+        movement = MovementModel(name="os_setup", orchestrator="ansible_role")
 
         result = resource.create(movement)
 
@@ -165,6 +167,8 @@ class TestMovementResourceLogging:
             logging.DEBUG, logger="exastro_cdk.services.resources.movement"
         ):
             with pytest.raises(requests.HTTPError):
-                _make_resource(mock_session).create(MovementModel(name="role_a"))
+                _make_resource(mock_session).create(
+                    MovementModel(name="role_a", orchestrator="ansible_role")
+                )
 
         assert any("ITA error detail" in r.message for r in caplog.records)

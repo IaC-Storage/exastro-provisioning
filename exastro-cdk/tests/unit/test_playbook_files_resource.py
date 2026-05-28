@@ -59,6 +59,40 @@ class TestPlaybookFilesResourceSearch:
 
         assert result == [{"playbook_name": "test_playbook", "remarks": ""}]
 
+    def test_excludes_discarded_records(self) -> None:
+        """discard=1 のレコードは結果に含まれない."""
+        mock_session = _make_mock_session()
+        mock_session.post.return_value.json.return_value = {
+            "result": "000-00000",
+            "data": [
+                {"parameter": {"playbook_name": "active_playbook", "discard": "0"}},
+                {"parameter": {"playbook_name": "discarded_playbook", "discard": "1"}},
+            ],
+        }
+        resource = _make_resource(mock_session)
+
+        result = resource.search("")
+
+        names = [r["playbook_name"] for r in result]
+        assert "active_playbook" in names
+        assert "discarded_playbook" not in names
+
+    def test_includes_records_without_discard_field(self) -> None:
+        """Discard フィールドが存在しないレコードは除外しない."""
+        mock_session = _make_mock_session()
+        mock_session.post.return_value.json.return_value = {
+            "result": "000-00000",
+            "data": [
+                {"parameter": {"playbook_name": "no_discard_field"}},
+            ],
+        }
+        resource = _make_resource(mock_session)
+
+        result = resource.search("")
+
+        assert len(result) == 1
+        assert result[0]["playbook_name"] == "no_discard_field"
+
     def test_returns_empty_list_when_data_is_null(self) -> None:
         """Data が null のとき空リストを返す."""
         mock_session = _make_mock_session()

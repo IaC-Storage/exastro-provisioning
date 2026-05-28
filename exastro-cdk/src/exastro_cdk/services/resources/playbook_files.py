@@ -30,10 +30,14 @@ class PlaybookFilesResource:
             マッチしたレコードの parameter 辞書リスト。0件なら空リスト.
         """
         url = f"{self._ita_base_url}/menu/{self.MENU}/filter/"
-        body = {"playbook_name": {"NORMAL": f"~{keyword}"}}
+        body = {"playbook_name": {"NORMAL": f"{keyword}"}}
         _logger.debug("POST %s body=%s", url, body)
         resp = self._session.post(url + "?file=no", json=body)
         _logger.debug("response body: %s", resp.json())
         resp.raise_for_status()
         data = resp.json().get("data") or []
-        return [item["parameter"] for item in data]
+        return [
+            item["parameter"]
+            for item in data
+            if item["parameter"].get("discard") != "1"
+        ]

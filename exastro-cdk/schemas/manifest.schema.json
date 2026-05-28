@@ -32,7 +32,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name"],
+        "required": ["name", "orchestrator"],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -46,8 +46,7 @@
           "orchestrator": {
             "type": "string",
             "enum": ["ansible_role", "ansible_legacy", "ansible_pioneer", "terraform_cloud_ep"],
-            "default": "ansible_role",
-            "description": "オーケストレータ種別"
+            "description": "オーケストレータ種別（必須）"
           },
           "host_specific_format": {
             "type": "string",
@@ -61,10 +60,57 @@
           },
           "playbooks": {
             "type": "array",
+            "description": "Playbook 紐付けリスト（ansible_legacy のみ有効）",
             "items": {
-              "type": "string"
-            },
-            "description": "紐付け Playbook ファイル名リスト"
+              "type": "object",
+              "required": ["item_no", "item_name", "include_order"],
+              "additionalProperties": false,
+              "properties": {
+                "item_no": {
+                  "type": "integer",
+                  "description": "ITA 項番（exastro-cdk search playbook で取得）"
+                },
+                "item_name": {
+                  "type": "string",
+                  "description": "Playbook 素材名（表示用・sync では不使用）"
+                },
+                "include_order": {
+                  "type": "integer",
+                  "description": "インクルード順序（昇順で実行）"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "備考（任意）"
+                }
+              }
+            }
+          },
+          "roles": {
+            "type": "array",
+            "description": "Role 紐付けリスト（ansible_role のみ有効）",
+            "items": {
+              "type": "object",
+              "required": ["item_no", "item_name", "include_order"],
+              "additionalProperties": false,
+              "properties": {
+                "item_no": {
+                  "type": "integer",
+                  "description": "ITA 項番（exastro-cdk search role で取得）"
+                },
+                "item_name": {
+                  "type": "string",
+                  "description": "Role 名（表示用・sync では不使用）"
+                },
+                "include_order": {
+                  "type": "integer",
+                  "description": "インクルード順序（昇順で実行）"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "備考（任意）"
+                }
+              }
+            }
           }
         }
       }

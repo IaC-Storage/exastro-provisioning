@@ -67,7 +67,7 @@ class MovementResource:
             IndexError: ITA レスポンスの IdList が空の場合
             requests.HTTPError: APIがエラーレスポンスを返した場合
         """
-        orchestrator = getattr(movement, "orchestrator", "ansible_legacy")
+        orchestrator = movement.orchestrator
         menu = _ORCHESTRATOR_MENU[orchestrator]
         url = f"{self._ita_base_url}/menu/{menu}/maintenance/all/"
 

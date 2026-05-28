@@ -75,7 +75,7 @@ class TestITAClientExistingMethods:
         """create_movement() が引き続き MovementResource.create() に委譲する."""
         client.movement = MagicMock()
         client.movement.create.return_value = "mv-uuid-001"
-        movement = MovementModel(name="test_role")
+        movement = MovementModel(name="test_role", orchestrator="ansible_role")
 
         result = client.create_movement(movement)
 
@@ -87,7 +87,7 @@ class TestITAClientExistingMethods:
         client.conductor = MagicMock()
         client.conductor.create.return_value = "cd-uuid-001"
         conductor = ConductorModel(name="Test Flow")
-        movements = [MovementModel(name="role_a")]
+        movements = [MovementModel(name="role_a", orchestrator="ansible_role")]
 
         result = client.create_conductor(conductor, movements)
 

@@ -5,7 +5,7 @@ import logging
 
 import typer
 
-from exastro_cdk.cli import apply, build, init
+from exastro_cdk.cli import apply, build, init, search
 
 # メインのTyperアプリ作成
 app = typer.Typer(
@@ -24,6 +24,11 @@ app.add_typer(
 )
 app.add_typer(
     apply.app, name="apply", help="ITA側の設定を最終的な状態に同期（デプロイ）します"
+)
+app.add_typer(
+    search.search_app,
+    name="search",
+    help="ITA上のリソースをキーワードで検索し、manifest.yamlに追記します",
 )
 
 
