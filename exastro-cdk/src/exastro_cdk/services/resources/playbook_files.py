@@ -36,4 +36,8 @@ class PlaybookFilesResource:
         _logger.debug("response body: %s", resp.json())
         resp.raise_for_status()
         data = resp.json().get("data") or []
-        return [item["parameter"] for item in data]
+        return [
+            item["parameter"]
+            for item in data
+            if item["parameter"].get("discard") != "1"
+        ]

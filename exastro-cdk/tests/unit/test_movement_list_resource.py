@@ -22,6 +22,7 @@ def _make_mock_session(data: list | None = None) -> MagicMock:
                 "parameter": {
                     "movement_name": "ansible_role_OS-RH_setup_nginx",
                     "remarks": "Nginx のインストール・設定",
+                    "discard": "0",
                 }
             },
         ],
@@ -81,8 +82,37 @@ class TestMovementListResourceSearch:
             {
                 "movement_name": "ansible_role_OS-RH_setup_nginx",
                 "remarks": "Nginx のインストール・設定",
+                "discard": "0",
             }
         ]
+
+    def test_excludes_discarded_records(self) -> None:
+        """discard=1 のレコードは結果に含まれない."""
+        data = [
+            {"parameter": {"movement_name": "active_movement", "discard": "0"}},
+            {"parameter": {"movement_name": "discarded_movement", "discard": "1"}},
+        ]
+        mock_session = _make_mock_session(data=data)
+        resource = _make_resource(mock_session)
+
+        result = resource.search("")
+
+        names = [r["movement_name"] for r in result]
+        assert "active_movement" in names
+        assert "discarded_movement" not in names
+
+    def test_includes_records_without_discard_field(self) -> None:
+        """Discard フィールドが存在しないレコードは除外しない."""
+        data = [
+            {"parameter": {"movement_name": "no_discard_field"}},
+        ]
+        mock_session = _make_mock_session(data=data)
+        resource = _make_resource(mock_session)
+
+        result = resource.search("")
+
+        assert len(result) == 1
+        assert result[0]["movement_name"] == "no_discard_field"
 
     def test_keyword_is_sent_as_partial_match(self) -> None:
         """キーワードが ~keyword の部分一致形式で POST される."""
