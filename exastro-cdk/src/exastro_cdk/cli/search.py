@@ -64,10 +64,9 @@ def _append_movements_to_manifest(
     with open(manifest_path, encoding="utf-8") as f:
         data: dict = yaml.safe_load(f) or {}
 
-    existing_names: set[str] = {
-        m["name"] for m in data.get("movements", []) if "name" in m
-    }
-    if "movements" not in data:
+    existing_movements: list = data.get("movements") or []
+    existing_names: set[str] = {m["name"] for m in existing_movements if "name" in m}
+    if not existing_movements:
         data["movements"] = []
 
     appended: list[str] = []
