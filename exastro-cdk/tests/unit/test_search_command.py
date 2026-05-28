@@ -348,6 +348,35 @@ class TestSearchMovementInteractive:
         assert "ansible_role_OS-RH_setup_nginx" in names
         assert len(names) == 1
 
+    def test_movements_null_in_yaml_does_not_raise(self, tmp_path: Path) -> None:
+        """movements: キーが値なし（yaml.safe_load で None）の manifest.yaml でもエラーにならない."""
+        manifest = tmp_path / "manifest.yaml"
+        manifest.write_text("workspace_id: test-ws\nmovements:\n", encoding="utf-8")
+
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
+                input="1\n",
+            )
+
+        assert result.exit_code == 0
+        written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        names = [m["name"] for m in written["movements"]]
+        assert "ansible_role_OS-RH_setup_nginx" in names
+
 
 class TestSearchMovementITAClientInit:
     """ITAClient の初期化パラメータのテスト."""
