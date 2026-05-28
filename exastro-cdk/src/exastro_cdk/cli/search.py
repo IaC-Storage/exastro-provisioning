@@ -50,7 +50,7 @@ def _append_movements_to_manifest(
     manifest_path: Path,
     selected: list[dict],
     orchestrator: str,
-) -> list[str]:
+) -> list[dict]:
     """manifest.yaml の movements セクションに選択した Movement を追記する.
 
     Args:
@@ -59,18 +59,17 @@ def _append_movements_to_manifest(
         orchestrator: オーケストレータ種別（追記エントリに付与される）.
 
     Returns:
-        実際に追記した Movement 名のリスト（重複スキップ分は含まない）.
+        実際に追記したエントリ（name, movement_id を含む辞書）のリスト（重複スキップ分は含まない）.
     """
     with open(manifest_path, encoding="utf-8") as f:
         data: dict = yaml.safe_load(f) or {}
 
-    existing_names: set[str] = {
-        m["name"] for m in data.get("movements", []) if "name" in m
-    }
-    if "movements" not in data:
+    existing_movements: list = data.get("movements") or []
+    existing_names: set[str] = {m["name"] for m in existing_movements if "name" in m}
+    if not existing_movements:
         data["movements"] = []
 
-    appended: list[str] = []
+    appended: list[dict] = []
     for item in selected:
         name = item.get("movement_name", "")
         if not name:
@@ -78,9 +77,13 @@ def _append_movements_to_manifest(
         if name in existing_names:
             rprint(f"[yellow][skip][/yellow] {name} は既に manifest.yaml に存在します")
             continue
-        data["movements"].append({"name": name, "orchestrator": orchestrator})
+        movement_id: str | None = item.get("movement_id") or None
+        entry: dict = {"name": name, "orchestrator": orchestrator}
+        if movement_id:
+            entry["movement_id"] = movement_id
+        data["movements"].append(entry)
         existing_names.add(name)
-        appended.append(name)
+        appended.append({"name": name, "movement_id": movement_id})
 
     with open(manifest_path, "w", encoding="utf-8") as f:
         yaml.dump(
@@ -182,9 +185,11 @@ def _interactive_append(manifest: Path, results: list[dict], orchestrator: str) 
     if appended:
         rprint("\n[green]追記しました:[/green]")
         rprint("  movements:")
-        for name in appended:
-            rprint(f"    - name: {name}")
+        for entry in appended:
+            rprint(f"    - name: {entry['name']}")
             rprint(f"      orchestrator: {orchestrator}")
+            if entry.get("movement_id"):
+                rprint(f"      movement_id: {entry['movement_id']}")
 
 
 @search_app.command("movement")
