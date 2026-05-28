@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Exastro CDK Manifest",
+  "type": "object",
+  "required": ["workspace_id"],
+  "additionalProperties": false,
+  "properties": {
+    "workspace_id": {
+      "type": "string",
+      "description": "Exastro ワークスペース ID"
+    },
+    "conductor": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Conductor 名"
+        },
+        "description": {
+          "type": "string",
+          "description": "説明（任意）"
+        },
+        "conductor_id": {
+          "type": ["string", "null"],
+          "description": "ITA 登録後に払い出される UUID（自動設定）"
+        }
+      }
+    },
+    "movements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Movement 名"
+          },
+          "description": {
+            "type": "string",
+            "description": "説明（任意）"
+          },
+          "orchestrator": {
+            "type": "string",
+            "enum": ["ansible_role", "ansible_legacy", "ansible_pioneer", "terraform_cloud_ep"],
+            "default": "ansible_role",
+            "description": "オーケストレータ種別"
+          },
+          "host_specific_format": {
+            "type": "string",
+            "enum": ["IP"],
+            "default": "IP",
+            "description": "ホスト指定形式"
+          },
+          "movement_id": {
+            "type": ["string", "null"],
+            "description": "ITA 登録後に払い出される UUID（自動設定）"
+          },
+          "playbooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "紐付け Playbook ファイル名リスト"
+          }
+        }
+      }
+    }
+  }
+}
