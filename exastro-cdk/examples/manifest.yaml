@@ -11,6 +11,23 @@ conductor:
 # 開発者が「やりたい作業」のリスト
 movements:
   - name: "os_setup"
+    orchestrator: "ansible_legacy"
     description: "OS基本設定"
+    playbooks:
+      - item_no: 10
+        item_name: "ansible_playbook_os_basic.yml"
+        include_order: 1
+        description: ""
+      - item_no: 20
+        item_name: "ansible_playbook_os_network.yml"
+        include_order: 2
+        description: ""
+
   - name: "apache_install"
+    orchestrator: "ansible_role"
     description: "Apacheインストール"
+    roles:
+      - item_no: 5
+        item_name: "ansible_role_apache"
+        include_order: 1
+        description: ""

@@ -27,6 +27,15 @@ cp .env.example .env             # 接続情報を設定（EXASTRO_BASE_URL, EXA
 - 作業が完了したらプルリクエストを作成すること（例: `feature/init-command`）
 - プルリクエストを作成したら必ず `docs/features` ディレクトリ内の該当ドキュメントを更新すること
 
+---
+
+## Python 実行ルール
+
+### venv のアクティベート
+- `python` や `pytest` は必ず venv 経由で実行すること
+- アクティベートするか、直接パスを指定して実行する
+  - `source exastro-cdk/venv/bin/activate && python ...`
+  - または `exastro-cdk/venv/bin/python ...` / `exastro-cdk/venv/bin/pytest ...`
 
 ---
 

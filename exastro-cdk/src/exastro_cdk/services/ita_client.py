@@ -84,20 +84,24 @@ class ITAClient:
         """Playbook素材集をキーワードで部分一致検索する."""
         return self.playbook_files.search(keyword)
 
-    def search_movements(self, keyword: str, limit: int = 20) -> list[dict]:
-        """Movement 一覧をキーワードで検索して返す（全オーケストレータ対象、最大 limit 件）.
+    def search_movements(
+        self, keyword: str, orchestrator: str, limit: int = 20
+    ) -> list[dict]:
+        """Movement 一覧をキーワードで検索して返す（指定オーケストレータのメニューを対象）.
 
         Args:
             keyword: 検索キーワード（movement_name に部分一致）。空文字の場合は全件取得。
+            orchestrator: 検索対象のオーケストレータ種別。
             limit: 返却件数の上限。
 
         Returns:
             マッチした Movement の parameter 辞書リスト（最大 limit 件）.
+
+        Raises:
+            KeyError: 未知の orchestrator が指定された場合.
         """
-        results: list[dict] = []
-        for resource in self._movement_lists.values():
-            results.extend(resource.search(keyword))
-        return results[:limit]
+        resource = self._movement_lists[orchestrator]
+        return resource.search(keyword)[:limit]
 
     def link_playbook(
         self, movement_id: str, playbook_id: str, orchestrator: str

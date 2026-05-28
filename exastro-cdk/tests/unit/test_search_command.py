@@ -31,21 +31,12 @@ _ENV_PATCH = {
     "REFRESH_TOKEN": "dummy-token",
 }
 
-
-def _patch_ita(movements: list[dict] | None = None):
-    """ITAClient.search_movements と fetch_access_token をモックするパッチセット."""
-    if movements is None:
-        movements = _MOCK_MOVEMENTS
-
-    patches = [
-        patch("exastro_cdk.cli.search.fetch_access_token", return_value="access-token"),
-        patch("exastro_cdk.cli.search.ITAClient"),
-    ]
-    return patches, movements
+# 全テストで共通の --orchestrator 引数
+_ORCHESTRATOR_ARGS = ["--orchestrator", "ansible_role"]
 
 
-class TestSearchCommandNoInteractive:
-    """--no-interactive モードのテスト."""
+class TestSearchMovementNoInteractive:
+    """search movement --no-interactive モードのテスト."""
 
     def test_displays_results(self, tmp_path: Path) -> None:
         """検索結果が番号付きで表示される."""
@@ -56,7 +47,16 @@ class TestSearchCommandNoInteractive:
         ):
             mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
 
-            result = runner.invoke(app, ["search", "nginx", "--no-interactive"])
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--no-interactive",
+                    *_ORCHESTRATOR_ARGS,
+                ],
+            )
 
         assert result.exit_code == 0
         assert "ansible_role_OS-RH_setup_nginx" in result.output
@@ -73,7 +73,16 @@ class TestSearchCommandNoInteractive:
         ):
             mock_ita.return_value.search_movements.return_value = []
 
-            result = runner.invoke(app, ["search", "nonexistent", "--no-interactive"])
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nonexistent",
+                    "--no-interactive",
+                    *_ORCHESTRATOR_ARGS,
+                ],
+            )
 
         assert result.exit_code == 0
         assert "0件" in result.output
@@ -87,12 +96,25 @@ class TestSearchCommandNoInteractive:
         ):
             mock_ita.return_value.search_movements.return_value = []
 
-            runner.invoke(app, ["search", "nginx", "--no-interactive", "--limit", "5"])
+            runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--no-interactive",
+                    "--limit",
+                    "5",
+                    *_ORCHESTRATOR_ARGS,
+                ],
+            )
 
-        mock_ita.return_value.search_movements.assert_called_once_with("nginx", limit=5)
+        mock_ita.return_value.search_movements.assert_called_once_with(
+            "nginx", orchestrator="ansible_role", limit=5
+        )
 
-    def test_tag_option_is_used_as_keyword(self) -> None:
-        """キーワードなしで --tag を指定するとタグがキーワードとして使われる."""
+    def test_orchestrator_is_passed_to_client(self) -> None:
+        """--orchestrator が search_movements の orchestrator 引数に渡される."""
         with (
             patch.dict("os.environ", _ENV_PATCH),
             patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
@@ -100,14 +122,77 @@ class TestSearchCommandNoInteractive:
         ):
             mock_ita.return_value.search_movements.return_value = []
 
-            runner.invoke(app, ["search", "--tag", "os-setup", "--no-interactive"])
+            runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "--no-interactive",
+                    "--orchestrator",
+                    "ansible_legacy",
+                ],
+            )
 
         mock_ita.return_value.search_movements.assert_called_once_with(
-            "os-setup", limit=20
+            "", orchestrator="ansible_legacy", limit=20
         )
 
+    def test_invalid_orchestrator_exits_with_error(self) -> None:
+        """無効な --orchestrator を指定するとエラー終了する."""
+        with patch.dict("os.environ", _ENV_PATCH):
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "--no-interactive",
+                    "--orchestrator",
+                    "invalid_type",
+                ],
+            )
 
-class TestSearchCommandInteractive:
+        assert result.exit_code != 0
+        assert "無効" in result.output
+
+
+class TestSearchMovementOrchestratorPrompt:
+    """--orchestrator 省略時の対話プロンプトのテスト."""
+
+    def test_prompts_orchestrator_when_omitted(self) -> None:
+        """--orchestrator を省略すると選択肢を提示して入力を待つ."""
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = []
+
+            # 選択番号 "2" (ansible_legacy) を入力 → さらに Enter でスキップ
+            result = runner.invoke(
+                app,
+                ["search", "movement", "nginx", "--no-interactive"],
+                input="2\n",
+            )
+
+        assert result.exit_code == 0
+        mock_ita.return_value.search_movements.assert_called_once_with(
+            "nginx", orchestrator="ansible_legacy", limit=20
+        )
+
+    def test_invalid_selection_in_prompt_exits_with_error(self) -> None:
+        """オーケストレータ選択で範囲外の番号を入力するとエラー終了する."""
+        with patch.dict("os.environ", _ENV_PATCH):
+            result = runner.invoke(
+                app,
+                ["search", "movement", "--no-interactive"],
+                input="99\n",
+            )
+
+        assert result.exit_code != 0
+        assert "無効" in result.output
+
+
+class TestSearchMovementInteractive:
     """対話モードでの manifest.yaml 更新テスト."""
 
     def _make_manifest(self, tmp_path: Path, movements: list | None = None) -> Path:
@@ -129,10 +214,16 @@ class TestSearchCommandInteractive:
             patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
         ):
             mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
-            # "1,2" を選択 → nginx と nginx_ssl
             result = runner.invoke(
                 app,
-                ["search", "nginx", "--manifest", str(manifest)],
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
                 input="1,2\n",
             )
 
@@ -141,6 +232,33 @@ class TestSearchCommandInteractive:
         names = [m["name"] for m in written["movements"]]
         assert "ansible_role_OS-RH_setup_nginx" in names
         assert "ansible_role_OS-RH_setup_nginx_ssl" in names
+
+    def test_orchestrator_written_to_manifest(self, tmp_path: Path) -> None:
+        """追記された Movement に orchestrator フィールドが書き込まれる."""
+        manifest = self._make_manifest(tmp_path)
+
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
+            runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    "--orchestrator",
+                    "ansible_legacy",
+                ],
+                input="1\n",
+            )
+
+        written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        assert written["movements"][0]["orchestrator"] == "ansible_legacy"
 
     def test_duplicate_movement_is_skipped(self, tmp_path: Path) -> None:
         """既存 Movement と重複するものはスキップされて警告表示される."""
@@ -157,14 +275,20 @@ class TestSearchCommandInteractive:
             mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
             result = runner.invoke(
                 app,
-                ["search", "nginx", "--manifest", str(manifest)],
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
                 input="1\n",
             )
 
         assert result.exit_code == 0
         assert "skip" in result.output.lower() or "既に" in result.output
         written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
-        # 重複なので追記されていない（1件のまま）
         assert len(written["movements"]) == 1
 
     def test_enter_skip_does_not_modify_manifest(self, tmp_path: Path) -> None:
@@ -180,7 +304,14 @@ class TestSearchCommandInteractive:
             mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
             result = runner.invoke(
                 app,
-                ["search", "nginx", "--manifest", str(manifest)],
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
                 input="\n",
             )
 
@@ -199,7 +330,14 @@ class TestSearchCommandInteractive:
             mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
             result = runner.invoke(
                 app,
-                ["search", "nginx", "--manifest", str(manifest)],
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
                 input="1,99\n",
             )
 
@@ -211,7 +349,7 @@ class TestSearchCommandInteractive:
         assert len(names) == 1
 
 
-class TestSearchCommandITAClientInit:
+class TestSearchMovementITAClientInit:
     """ITAClient の初期化パラメータのテスト."""
 
     def test_ita_client_receives_correct_params(self) -> None:
@@ -222,7 +360,9 @@ class TestSearchCommandITAClientInit:
             patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
         ):
             mock_ita.return_value.search_movements.return_value = []
-            runner.invoke(app, ["search", "--no-interactive"])
+            runner.invoke(
+                app, ["search", "movement", "--no-interactive", *_ORCHESTRATOR_ARGS]
+            )
 
         mock_ita.assert_called_once_with(
             base_url="http://localhost:30080",
@@ -230,3 +370,41 @@ class TestSearchCommandITAClientInit:
             workspace_id="test-ws",
             access_token="my-token",
         )
+
+
+class TestSearchPlaybook:
+    """search playbook サブコマンドのテスト."""
+
+    def test_playbook_command_exits_with_not_implemented(self) -> None:
+        """Search playbook は未実装メッセージを出して終了する."""
+        result = runner.invoke(app, ["search", "playbook"])
+
+        assert result.exit_code != 0
+        assert "未実装" in result.output
+
+    def test_playbook_help_is_shown(self) -> None:
+        """Search playbook --help が表示される."""
+        result = runner.invoke(app, ["search", "playbook", "--help"])
+
+        assert result.exit_code == 0
+        assert "--movement" in result.output
+
+
+class TestSearchHelp:
+    """--help の表示テスト."""
+
+    def test_search_help_shows_subcommands(self) -> None:
+        """exastro-cdk search --help にサブコマンド一覧が表示される."""
+        result = runner.invoke(app, ["search", "--help"])
+
+        assert result.exit_code == 0
+        assert "movement" in result.output
+        assert "playbook" in result.output
+
+    def test_movement_help_shows_orchestrator_option(self) -> None:
+        """Search movement --help に --orchestrator オプションが表示される."""
+        result = runner.invoke(app, ["search", "movement", "--help"])
+
+        assert result.exit_code == 0
+        assert "--orchestrator" in result.output
+        assert "ansible_role" in result.output

@@ -94,7 +94,7 @@ class TestMovementListResourceSearch:
         body = mock_session.post.call_args.kwargs.get(
             "json"
         ) or mock_session.post.call_args[1].get("json")
-        assert body == {"movement_name": {"NORMAL": "~nginx"}}
+        assert body == {"movement_name": {"NORMAL": "nginx"}}
 
     def test_empty_keyword_sends_empty_body(self) -> None:
         """空キーワードのとき body なしで POST される（全件取得）."""

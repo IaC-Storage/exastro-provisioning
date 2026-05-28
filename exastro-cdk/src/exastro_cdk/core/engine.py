@@ -8,7 +8,13 @@ from jinja2 import Environment, FileSystemLoader
 from rich import print as rprint
 
 from exastro_cdk.core.config import ExastroConfig, load_config
-from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
+from exastro_cdk.models.manifest import (
+    ConductorModel,
+    ManifestModel,
+    MovementModel,
+    PlaybookBindingModel,
+    RoleBindingModel,
+)
 from exastro_cdk.services.ita_client import ITAClient
 from exastro_cdk.services.token import fetch_access_token
 
@@ -91,6 +97,14 @@ class CDKEngine:
         manifest_path = self.project_path / "manifest.yaml"
         manifest_path.write_text(rendered_content, encoding="utf-8")
 
+    @staticmethod
+    def _deserialize_movement(m: dict) -> MovementModel:
+        """YAML dict から MovementModel を生成する. playbooks/roles はネスト構造を展開する."""
+        playbooks = [PlaybookBindingModel(**p) for p in m.get("playbooks", [])]
+        roles = [RoleBindingModel(**r) for r in m.get("roles", [])]
+        base = {k: v for k, v in m.items() if k not in ("playbooks", "roles")}
+        return MovementModel(**base, playbooks=playbooks, roles=roles)
+
     def _load_and_validate(self, path: Path) -> ManifestModel:
         """マニフェストファイルを読み込み、バリデーションを行います."""
         with open(path, encoding="utf-8") as f:
@@ -98,7 +112,7 @@ class CDKEngine:
 
         # 現状の dataclass モデルを使用してマッピング
         # 本格的なバリデーションには Pydantic への移行を推奨
-        movements = [MovementModel(**m) for m in data.get("movements", [])]
+        movements = [self._deserialize_movement(m) for m in data.get("movements", [])]
         conductor_data = data.get("conductor", {})
         conductor = (
             ConductorModel(**conductor_data)

@@ -6,7 +6,12 @@ import requests
 
 from exastro_cdk.core.config import ConfigurationError, ExastroConfig, load_config
 from exastro_cdk.core.engine import CDKEngine
-from exastro_cdk.models.manifest import ConductorModel, ManifestModel, MovementModel
+from exastro_cdk.models.manifest import (
+    ConductorModel,
+    ManifestModel,
+    MovementModel,
+    PlaybookBindingModel,
+)
 
 _DUMMY_CONFIG = ExastroConfig(
     base_url="http://localhost:30080",
@@ -31,8 +36,12 @@ def mock_manifest() -> ManifestModel:
         workspace_id="test-workspace",
         conductor=ConductorModel(name="Test Flow", description="Desc"),
         movements=[
-            MovementModel(name="test_role_1", description="desc 1"),
-            MovementModel(name="test_role_2", description="desc 2"),
+            MovementModel(
+                name="test_role_1", orchestrator="ansible_role", description="desc 1"
+            ),
+            MovementModel(
+                name="test_role_2", orchestrator="ansible_role", description="desc 2"
+            ),
         ],
     )
 
@@ -133,7 +142,7 @@ class TestSyncInitialItaStructure:
         """manifest.workspace_id が None の場合、config.workspace にフォールバックする."""
         manifest_no_ws = ManifestModel(
             workspace_id=None,  # type: ignore[arg-type]
-            movements=[MovementModel(name="role_a")],
+            movements=[MovementModel(name="role_a", orchestrator="ansible_role")],
         )
         engine = CDKEngine(temp_project_dir)
         mock_client = MagicMock()
@@ -159,8 +168,8 @@ class TestSyncInitialItaStructure:
             workspace_id="test-workspace",
             conductor=ConductorModel(name="Test Flow"),
             movements=[
-                MovementModel(name="os_setup"),
-                MovementModel(name="apache_install"),
+                MovementModel(name="os_setup", orchestrator="ansible_role"),
+                MovementModel(name="apache_install", orchestrator="ansible_role"),
             ],
         )
         engine = CDKEngine(temp_project_dir)
@@ -242,7 +251,11 @@ class TestSyncInitialItaStructure:
             workspace_id="test-workspace",
             conductor=ConductorModel(name="Test Flow"),
             movements=[
-                MovementModel(name="os_setup", movement_id="existing-uuid"),
+                MovementModel(
+                    name="os_setup",
+                    orchestrator="ansible_role",
+                    movement_id="existing-uuid",
+                ),
             ],
         )
         engine = CDKEngine(temp_project_dir)
@@ -265,8 +278,12 @@ class TestSyncInitialItaStructure:
             workspace_id="test-workspace",
             conductor=ConductorModel(name="Test Flow"),
             movements=[
-                MovementModel(name="os_setup", movement_id="existing-uuid"),
-                MovementModel(name="apache_install"),
+                MovementModel(
+                    name="os_setup",
+                    orchestrator="ansible_role",
+                    movement_id="existing-uuid",
+                ),
+                MovementModel(name="apache_install", orchestrator="ansible_role"),
             ],
         )
         engine = CDKEngine(temp_project_dir)
@@ -293,7 +310,11 @@ class TestSyncInitialItaStructure:
                 name="Test Flow", conductor_id="existing-conductor-id"
             ),
             movements=[
-                MovementModel(name="os_setup", movement_id="existing-uuid"),
+                MovementModel(
+                    name="os_setup",
+                    orchestrator="ansible_role",
+                    movement_id="existing-uuid",
+                ),
             ],
         )
         engine = CDKEngine(temp_project_dir)
@@ -361,8 +382,8 @@ class TestLoadAndValidate:
         assert isinstance(result.conductor, ConductorModel)
         assert result.conductor.name == "Default Conductor"
 
-    def test_uses_default_orchestrator(self, temp_project_dir: Path) -> None:
-        """Orchestrator 未指定の Movement は デフォルト値 'ansible_role' になる."""
+    def test_missing_orchestrator_raises_error(self, temp_project_dir: Path) -> None:
+        """Orchestrator が未指定の Movement はロード時に TypeError が発生する."""
         manifest_content = """\
 workspace_id: ws-1
 movements:
@@ -373,9 +394,8 @@ movements:
         manifest_path.write_text(manifest_content, encoding="utf-8")
 
         engine = CDKEngine(temp_project_dir)
-        result = engine._load_and_validate(manifest_path)
-
-        assert result.movements[0].orchestrator == "ansible_role"
+        with pytest.raises(TypeError, match="orchestrator"):
+            engine._load_and_validate(manifest_path)
 
     def test_uses_default_host_specific_format(self, temp_project_dir: Path) -> None:
         """host_specific_format 未指定の Movement はデフォルト値 'IP' になる."""
@@ -383,6 +403,7 @@ movements:
 workspace_id: ws-1
 movements:
   - name: my_role
+    orchestrator: ansible_role
 """
         manifest_path = temp_project_dir / "manifest.yaml"
         manifest_path.write_text(manifest_content, encoding="utf-8")
@@ -414,6 +435,58 @@ movements:
         assert result.movements[0].name == "role_a"
         assert result.movements[1].orchestrator == "ansible_role"
         assert result.movements[2].orchestrator == "terraform_cloud_ep"
+
+    def test_loads_playbook_bindings(self, temp_project_dir: Path) -> None:
+        """ansible_legacy Movement の playbooks が PlaybookBindingModel としてロードされる."""
+        manifest_content = """\
+workspace_id: ws-1
+movements:
+  - name: os_setup
+    orchestrator: ansible_legacy
+    playbooks:
+      - item_no: 10
+        item_name: site.yml
+        include_order: 1
+      - item_no: 20
+        item_name: setup.yml
+        include_order: 2
+        description: OS 設定
+"""
+        manifest_path = temp_project_dir / "manifest.yaml"
+        manifest_path.write_text(manifest_content, encoding="utf-8")
+
+        engine = CDKEngine(temp_project_dir)
+        result = engine._load_and_validate(manifest_path)
+
+        pb = result.movements[0].playbooks
+        assert len(pb) == 2
+        assert pb[0].item_no == 10
+        assert pb[0].item_name == "site.yml"
+        assert pb[0].include_order == 1
+        assert pb[1].description == "OS 設定"
+
+    def test_loads_role_bindings(self, temp_project_dir: Path) -> None:
+        """ansible_role Movement の roles が RoleBindingModel としてロードされる."""
+        manifest_content = """\
+workspace_id: ws-1
+movements:
+  - name: apache_install
+    orchestrator: ansible_role
+    roles:
+      - item_no: 5
+        item_name: ansible_role_apache
+        include_order: 1
+"""
+        manifest_path = temp_project_dir / "manifest.yaml"
+        manifest_path.write_text(manifest_content, encoding="utf-8")
+
+        engine = CDKEngine(temp_project_dir)
+        result = engine._load_and_validate(manifest_path)
+
+        roles = result.movements[0].roles
+        assert len(roles) == 1
+        assert roles[0].item_no == 5
+        assert roles[0].item_name == "ansible_role_apache"
 
 
 class TestRunInitProcessWithExternalManifest:
@@ -521,7 +594,11 @@ class TestWriteManifest:
         """movement_id が manifest.yaml に書き込まれる."""
         manifest = ManifestModel(
             workspace_id="test-ws",
-            movements=[MovementModel(name="role_a", movement_id="uuid-001")],
+            movements=[
+                MovementModel(
+                    name="role_a", orchestrator="ansible_role", movement_id="uuid-001"
+                )
+            ],
         )
         CDKEngine(temp_project_dir)._write_manifest(manifest)
         content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
@@ -531,7 +608,11 @@ class TestWriteManifest:
         """movement_id が None の場合、YAML には出力されない."""
         manifest = ManifestModel(
             workspace_id="test-ws",
-            movements=[MovementModel(name="role_a", movement_id=None)],
+            movements=[
+                MovementModel(
+                    name="role_a", orchestrator="ansible_role", movement_id=None
+                )
+            ],
         )
         CDKEngine(temp_project_dir)._write_manifest(manifest)
         content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
@@ -554,7 +635,11 @@ class TestWriteManifest:
         manifest = ManifestModel(
             workspace_id="test-ws",
             conductor=ConductorModel(name="c", conductor_id="c-uuid"),
-            movements=[MovementModel(name="role_a", movement_id="m-uuid")],
+            movements=[
+                MovementModel(
+                    name="role_a", orchestrator="ansible_role", movement_id="m-uuid"
+                )
+            ],
         )
         engine._write_manifest(manifest)
         reloaded = engine._load_and_validate(temp_project_dir / "manifest.yaml")
@@ -565,7 +650,11 @@ class TestWriteManifest:
         """Playbooks が空リストの場合、YAML には出力されない."""
         manifest = ManifestModel(
             workspace_id="test-ws",
-            movements=[MovementModel(name="role_a", playbooks=[])],
+            movements=[
+                MovementModel(
+                    name="role_a", orchestrator="ansible_legacy", playbooks=[]
+                )
+            ],
         )
         CDKEngine(temp_project_dir)._write_manifest(manifest)
         content = (temp_project_dir / "manifest.yaml").read_text(encoding="utf-8")
@@ -577,12 +666,27 @@ class TestWriteManifest:
         manifest = ManifestModel(
             workspace_id="test-ws",
             movements=[
-                MovementModel(name="role_a", playbooks=["site.yml", "setup.yml"])
+                MovementModel(
+                    name="role_a",
+                    orchestrator="ansible_legacy",
+                    playbooks=[
+                        PlaybookBindingModel(
+                            item_no=10, item_name="site.yml", include_order=1
+                        ),
+                        PlaybookBindingModel(
+                            item_no=20, item_name="setup.yml", include_order=2
+                        ),
+                    ],
+                )
             ],
         )
         engine._write_manifest(manifest)
         reloaded = engine._load_and_validate(temp_project_dir / "manifest.yaml")
-        assert reloaded.movements[0].playbooks == ["site.yml", "setup.yml"]
+        pb = reloaded.movements[0].playbooks
+        assert len(pb) == 2
+        assert pb[0].item_no == 10
+        assert pb[0].item_name == "site.yml"
+        assert pb[1].include_order == 2
 
 
 class TestSyncWritesBackManifest:
@@ -614,8 +718,8 @@ class TestSyncWritesBackManifest:
             workspace_id="test-ws",
             conductor=ConductorModel(name="c"),
             movements=[
-                MovementModel(name="os_setup"),
-                MovementModel(name="apache_install"),
+                MovementModel(name="os_setup", orchestrator="ansible_role"),
+                MovementModel(name="apache_install", orchestrator="ansible_role"),
             ],
         )
         engine = CDKEngine(temp_project_dir)

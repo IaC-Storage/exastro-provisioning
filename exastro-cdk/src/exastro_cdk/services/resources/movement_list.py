@@ -44,7 +44,7 @@ class MovementListResource:
         url = f"{self._ita_base_url}/menu/{self._menu}/filter/"
         body: dict = {}
         if keyword:
-            body = {"movement_name": {"NORMAL": f"~{keyword}"}}
+            body = {"movement_name": {"NORMAL": f"{keyword}"}}
         _logger.debug("POST %s body=%s", url, body)
         resp = self._session.post(url, json=body)
         _logger.debug("response body: %s", resp.json())
