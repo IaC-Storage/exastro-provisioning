@@ -7,7 +7,7 @@
 | `exastro-cdk init` | 実装完了 | Movement 登録まで動作確認済み（単体テスト追加済み） |
 | `movement.py` | 実装済み | `MovementResource.create()` 動作可能・単体テスト追加済み |
 | `conductor.py` | 実装済み | `ConductorModel`定義済み・ITA APIマッピング実装済み・単体テスト追加済み |
-| `apply.py` (sync) | 空 | `app = typer.Typer()` のみ |
+| `apply.py` (sync) | 空 | `app = typer.Typer()` のみ（02_SynchronizationPhase で実装） |
 
 ---
 
@@ -31,12 +31,6 @@
 - [x] 3-d. `ConductorResource.create()` の ITA API エンドポイント・ボディマッピングを実装（完了: Issue #11）
 - [x] 3-e. `conductor.py` の TODO を解消（`dict` から `ConductorModel` に型切り替え）（完了: Issue #11）
 - [x] 3-f. Movement先作成 → Conductor作成の依存関係制御を実装（完了: Issue #11）
-
-### 4. `exastro-cdk sync` でConductor作成ができる
-
-- [ ] 4-a. `cli/apply.py` に `sync` コマンドを実装
-- [ ] 4-b. `engine.py` に `run_sync_process()` を実装（Movement → Conductor の順で ITA 登録）
-- [ ] 4-c. 冪等性の初期対応（既存リソースのスキップ or 上書き判定）
 
 ---
 
@@ -79,7 +73,5 @@ Start → Movement[0] → Movement[1] → ... → Movement[N-1] → End
     ↓
 3-e 依存関係制御
     ↓
-4-b engine.run_sync_process()
-    ↓
-4-a cli/apply.py sync コマンド
+（02_SynchronizationPhase へ続く）
 ```
