@@ -5,7 +5,20 @@
 import requests
 
 from exastro_cdk.models.manifest import ConductorModel, MovementModel
-from exastro_cdk.services.resources import ConductorResource, MovementResource
+from exastro_cdk.services.resources import (
+    ConductorResource,
+    MovementResource,
+    PlaybookFilesResource,
+    PlaybookLinkResource,
+)
+
+# Movement-Playbook 紐付けメニュー名（オーケストレータ種別ごとに異なる）
+_PLAYBOOK_LINK_MENUS = {
+    "ansible_legacy": "movement_list_ansible_legacy_playbook_link",
+    "ansible_pioneer": "movement_list_ansible_pioneer_playbook_link",
+    "ansible_role": "movement_list_ansible_role_playbook_link",
+    "terraform_cloud_ep": "movement_list_terraform_cloud_ep_playbook_link",
+}
 
 
 class ITAClient:
@@ -41,6 +54,11 @@ class ITAClient:
 
         self.movement = MovementResource(session, ita_base_url)
         self.conductor = ConductorResource(session, ita_base_url)
+        self.playbook_files = PlaybookFilesResource(session, ita_base_url)
+        self._playbook_links = {
+            orchestrator: PlaybookLinkResource(session, ita_base_url, menu)
+            for orchestrator, menu in _PLAYBOOK_LINK_MENUS.items()
+        }
 
     def create_movement(self, movement: MovementModel) -> str:
         """MovementをITAに登録し、払い出された movement_id を返す."""
@@ -51,3 +69,23 @@ class ITAClient:
     ) -> str:
         """ConductorをITAに登録し、払い出された conductor_class_id を返す."""
         return self.conductor.create(conductor, movements)
+
+    def search_playbooks(self, keyword: str) -> list[dict]:
+        """Playbook素材集をキーワードで部分一致検索する."""
+        return self.playbook_files.search(keyword)
+
+    def link_playbook(
+        self, movement_id: str, playbook_id: str, orchestrator: str
+    ) -> None:
+        """Movement と Playbook素材を紐付け登録する.
+
+        Args:
+            movement_id: ITA 上の Movement ID.
+            playbook_id: ITA 上の Playbook素材 ID.
+            orchestrator: オーケストレータ種別
+                          (ansible_role / ansible_legacy / ansible_pioneer / terraform_cloud_ep)
+
+        Raises:
+            KeyError: 未知の orchestrator が指定された場合.
+        """
+        self._playbook_links[orchestrator].link(movement_id, playbook_id)
