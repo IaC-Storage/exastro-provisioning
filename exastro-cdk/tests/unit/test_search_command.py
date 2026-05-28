@@ -11,14 +11,17 @@ runner = CliRunner()
 
 _MOCK_MOVEMENTS = [
     {
+        "movement_id": "uuid-nginx-001",
         "movement_name": "ansible_role_OS-RH_setup_nginx",
         "remarks": "Nginx のインストール",
     },
     {
+        "movement_id": "uuid-nginx-ssl-002",
         "movement_name": "ansible_role_OS-RH_setup_nginx_ssl",
         "remarks": "Nginx SSL 設定",
     },
     {
+        "movement_id": "uuid-apache-003",
         "movement_name": "ansible_role_OS-RH_setup_apache",
         "remarks": "Apache のインストール",
     },
@@ -229,9 +232,102 @@ class TestSearchMovementInteractive:
 
         assert result.exit_code == 0
         written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        by_name = {m["name"]: m for m in written["movements"]}
+        assert "ansible_role_OS-RH_setup_nginx" in by_name
+        assert "ansible_role_OS-RH_setup_nginx_ssl" in by_name
+        assert (
+            by_name["ansible_role_OS-RH_setup_nginx"]["movement_id"] == "uuid-nginx-001"
+        )
+        assert (
+            by_name["ansible_role_OS-RH_setup_nginx_ssl"]["movement_id"]
+            == "uuid-nginx-ssl-002"
+        )
+
+    def test_movement_id_written_to_manifest(self, tmp_path: Path) -> None:
+        """APIレスポンスの movement_id が manifest.yaml に書き出される."""
+        manifest = self._make_manifest(tmp_path)
+
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
+                input="1\n",
+            )
+
+        assert result.exit_code == 0
+        written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        entry = written["movements"][0]
+        assert entry["movement_id"] == "uuid-nginx-001"
+
+    def test_movement_id_absent_when_not_in_api_response(self, tmp_path: Path) -> None:
+        """APIレスポンスに movement_id がない場合は manifest.yaml に movement_id フィールドを書かない."""
+        manifest = self._make_manifest(tmp_path)
+        movements_without_id = [{"movement_name": "ansible_role_no_id", "remarks": ""}]
+
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = movements_without_id
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "no_id",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
+                input="1\n",
+            )
+
+        assert result.exit_code == 0
+        written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        entry = written["movements"][0]
+        assert "movement_id" not in entry
+
+    def test_movements_null_in_yaml_does_not_raise(self, tmp_path: Path) -> None:
+        """movements: キーが値なし（yaml.safe_load で None）の manifest.yaml でもエラーにならない."""
+        manifest = tmp_path / "manifest.yaml"
+        manifest.write_text("workspace_id: test-ws\nmovements:\n", encoding="utf-8")
+
+        with (
+            patch.dict("os.environ", _ENV_PATCH),
+            patch("exastro_cdk.cli.search.fetch_access_token", return_value="token"),
+            patch("exastro_cdk.cli.search.ITAClient") as mock_ita,
+        ):
+            mock_ita.return_value.search_movements.return_value = _MOCK_MOVEMENTS
+            result = runner.invoke(
+                app,
+                [
+                    "search",
+                    "movement",
+                    "nginx",
+                    "--manifest",
+                    str(manifest),
+                    *_ORCHESTRATOR_ARGS,
+                ],
+                input="1\n",
+            )
+
+        assert result.exit_code == 0
+        written = yaml.safe_load(manifest.read_text(encoding="utf-8"))
         names = [m["name"] for m in written["movements"]]
         assert "ansible_role_OS-RH_setup_nginx" in names
-        assert "ansible_role_OS-RH_setup_nginx_ssl" in names
 
     def test_orchestrator_written_to_manifest(self, tmp_path: Path) -> None:
         """追記された Movement に orchestrator フィールドが書き込まれる."""
