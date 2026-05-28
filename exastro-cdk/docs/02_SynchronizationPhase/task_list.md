@@ -7,6 +7,9 @@
 | `cli/apply.py` | 空 | `app = typer.Typer()` のみ |
 | `engine.run_sync_process()` | 未実装 | |
 | 冪等性対応 | 未実装 | |
+| `exastro-cdk search movement` | ✅ 実装・テスト済み | PR #47 |
+| `exastro-cdk search playbook` | 未実装 | |
+| `exastro-cdk search role` | 未実装（将来対応） | |
 
 **Prerequisite:** 01_FoundationPhase の全タスク完了（Movement / Conductor 登録まで動作確認済み）
 
@@ -37,6 +40,33 @@
 
 - [ ] 4-a. `sync` 実行後に作成・更新・スキップの件数を標準出力に表示
 
+### 5. `exastro-cdk search` コマンド
+
+詳細仕様: [docs/specs/search-command.md](../specs/search-command.md)
+
+#### 5-1. `search movement`（✅ 実装・テスト済み / PR #47）
+
+- [x] 5-1-a. `MovementListResource` の実装（ITA Movement 一覧取得 API ラッパー）
+- [x] 5-1-b. `ITAClient.search_movements()` の実装
+- [x] 5-1-c. `exastro-cdk search movement` コマンドの実装
+- [x] 5-1-d. キーワード検索（`movement_name` 部分一致）の実装
+- [x] 5-1-e. `--orchestrator` / `--limit` / `--no-interactive` / `--manifest` / `--env-file` オプションの実装
+- [x] 5-1-f. `manifest.yaml` への重複チェック付き追記の実装
+
+#### 5-2. `search playbook`（❌ 未実装）
+
+- [ ] 5-2-a. ITA Playbook 素材一覧 API ラッパーを実装（取得元: ITA API または playbook-collection-docs index、要調査）
+- [ ] 5-2-b. `ITAClient.search_playbooks()` を実装
+- [ ] 5-2-c. `exastro-cdk search playbook` コマンドを実装（`--movement` オプション必須）
+- [ ] 5-2-d. `--movement` 指定の Movement が `ansible_legacy` 以外の場合のバリデーション・エラー表示を実装
+- [ ] 5-2-e. 選択した Playbook を `manifest.yaml` の対象 Movement の `playbooks:` へ追記（`include_order` の自動採番付き）
+
+#### 5-3. `search role`（❌ 未実装・将来対応）
+
+- [ ] 5-3-a. ITA Role 一覧 API ラッパーを実装
+- [ ] 5-3-b. `exastro-cdk search role` コマンドを実装（`--movement` オプション必須、対象は `ansible_role` Movement のみ）
+- [ ] 5-3-c. 選択した Role を `manifest.yaml` の対象 Movement の `roles:` へ追記
+
 ---
 
 ## 依存関係
@@ -58,6 +88,10 @@
 3-b Movement-ロール紐付け        ←  1-b(Movement ID確定) + 3-a(ロールID確定) の両方が前提
     ↓
 （Conductor 作成は 1-b に統合済み）
+
+5-1 search movement  ←  ✅ 完了（PR #47）
+5-2 search playbook  ←  5-1 完了後（manifest.yaml に Movement が存在する前提）
+5-3 search role      ←  5-1 完了後（将来対応）
 ```
 
 ---
