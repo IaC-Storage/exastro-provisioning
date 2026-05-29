@@ -53,7 +53,7 @@
 - [x] 5-1-e. `--orchestrator` / `--limit` / `--no-interactive` / `--manifest` / `--env-file` オプションの実装
 - [x] 5-1-f. `manifest.yaml` への重複チェック付き追記の実装
 
-#### 5-2. `search playbook`（❌ 未実装）
+#### 5-2. `search playbook`（❌ 未実装 / Issue #53）
 
 - [ ] 5-2-a. ITA Playbook 素材一覧 API ラッパーを実装（取得元: ITA API または playbook-collection-docs index、要調査）
 - [ ] 5-2-b. `ITAClient.search_playbooks()` を実装
@@ -61,7 +61,7 @@
 - [ ] 5-2-d. `--movement` 指定の Movement が `ansible_legacy` 以外の場合のバリデーション・エラー表示を実装
 - [ ] 5-2-e. 選択した Playbook を `manifest.yaml` の対象 Movement の `playbooks:` へ追記（`include_order` の自動採番付き）
 
-#### 5-3. `search role`（❌ 未実装・将来対応）
+#### 5-3. `search role`（❌ 未実装・将来対応 / Issue #54）
 
 - [ ] 5-3-a. ITA Role 一覧 API ラッパーを実装
 - [ ] 5-3-b. `exastro-cdk search role` コマンドを実装（`--movement` オプション必須、対象は `ansible_role` Movement のみ）
