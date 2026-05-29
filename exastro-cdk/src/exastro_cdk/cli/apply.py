@@ -10,10 +10,7 @@ from rich import print as rprint
 
 from exastro_cdk.core.engine import CDKEngine
 
-app = typer.Typer()
 
-
-@app.command()
 def sync(
     manifest: Annotated[
         Path | None,
