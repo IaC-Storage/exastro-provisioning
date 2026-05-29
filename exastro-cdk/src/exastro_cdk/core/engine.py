@@ -41,6 +41,66 @@ class CDKEngine:
         template_dir = Path(__file__).parent.parent / "templates"
         self.env = Environment(loader=FileSystemLoader(template_dir))
 
+    def run_sync_process(
+        self,
+        manifest_path: Path | None = None,
+        dry_run: bool = False,
+        yes: bool = False,
+    ) -> None:
+        """manifest.yaml の内容を Exastro ITA に同期します.
+
+        Args:
+            manifest_path: 対象マニフェストのパス。None の場合は project_path/manifest.yaml を使用。
+            dry_run: True の場合、差分を表示するのみで変更を適用しない。
+            yes: True の場合、確認プロンプトをスキップして自動適用する。
+        """
+        import typer
+
+        manifest_file = (
+            manifest_path if manifest_path else (self.project_path / "manifest.yaml")
+        )
+
+        if not manifest_file.exists():
+            raise FileNotFoundError(f"manifest.yaml が見つかりません: {manifest_file}")
+
+        manifest_data = self._load_and_validate(manifest_file)
+
+        to_create_movements = [m for m in manifest_data.movements if not m.movement_id]
+        to_skip_movements = [m for m in manifest_data.movements if m.movement_id]
+        create_conductor = not manifest_data.conductor.conductor_id
+
+        rprint("\n[bold]Changes to apply:[/bold]")
+        for m in to_create_movements:
+            rprint(f"  [green]+[/green] Movement: {m.name} [dim](CREATE)[/dim]")
+        for m in to_skip_movements:
+            rprint(f"  [dim]=[/dim] Movement: {m.name} [dim](SKIP)[/dim]")
+        if create_conductor:
+            rprint(
+                f"  [green]+[/green] Conductor: {manifest_data.conductor.name} [dim](CREATE)[/dim]"
+            )
+        else:
+            rprint(
+                f"  [dim]=[/dim] Conductor: {manifest_data.conductor.name} [dim](SKIP)[/dim]"
+            )
+
+        n_changes = len(to_create_movements) + (1 if create_conductor else 0)
+
+        if n_changes == 0:
+            rprint("\n[dim]No changes to apply.[/dim]")
+            return
+
+        if dry_run:
+            rprint(f"\n[dim]Dry run: {n_changes} change(s) would be applied.[/dim]")
+            return
+
+        if not yes:
+            if not typer.confirm(f"\nApply {n_changes} change(s)?", default=False):
+                rprint("[dim]Aborted.[/dim]")
+                return
+
+        config = load_config()
+        self._sync_initial_ita_structure(manifest_data, config)
+
     def run_init_process(self, manifest_path: Path | None = None) -> None:
         """プロジェクトの初期化プロセスを実行します."""
         target_manifest = self.project_path / "manifest.yaml"

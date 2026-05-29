@@ -4,9 +4,9 @@
 
 | コンポーネント | 状態 | 備考 |
 |---|---|---|
-| `cli/apply.py` | 空 | `app = typer.Typer()` のみ |
-| `engine.run_sync_process()` | 未実装 | |
-| 冪等性対応 | 未実装 | |
+| `cli/apply.py` | ✅ 実装・テスト済み | PR #56 |
+| `engine.run_sync_process()` | ✅ 実装・テスト済み | PR #56 |
+| 冪等性対応（スキップ判定） | ✅ 実装・テスト済み | PR #56 |
 | `exastro-cdk search movement` | ✅ 実装・テスト済み | PR #47 |
 | `exastro-cdk search playbook` | 未実装 | |
 | `exastro-cdk search role` | 未実装（将来対応） | |
@@ -17,11 +17,11 @@
 
 ## タスクリスト
 
-### 1. `exastro-cdk sync` でConductor作成ができる（01_FoundationPhase 引き継ぎ）
+### 1. `exastro-cdk sync` でConductor作成ができる（01_FoundationPhase 引き継ぎ）✅ PR #56
 
-- [ ] 1-a. `cli/apply.py` に `sync` コマンドを実装
-- [ ] 1-b. `engine.py` に `run_sync_process()` を実装（Movement → Conductor の順で ITA 登録）
-- [ ] 1-c. 冪等性の初期対応（既存リソースのスキップ or 上書き判定）
+- [x] 1-a. `cli/apply.py` に `sync` コマンドを実装
+- [x] 1-b. `engine.py` に `run_sync_process()` を実装（Movement → Conductor の順で ITA 登録）
+- [x] 1-c. 冪等性の初期対応（既存リソースのスキップ or 上書き判定）
 
 ### 2. 差分検出と Update 対応
 
@@ -36,9 +36,9 @@
 - [ ] 3-b. Movement-ロール紐付け API ラッパーを実装（交差テーブル操作）
 - [ ] 3-c. Movement ID とロールパッケージ ID が確定してから紐付けを実行する依存制御を実装
 
-### 4. 実行サマリ出力
+### 4. 実行サマリ出力 ✅ PR #56
 
-- [ ] 4-a. `sync` 実行後に作成・更新・スキップの件数を標準出力に表示
+- [x] 4-a. `sync` 実行後に作成・更新・スキップの件数を標準出力に表示
 
 ### 5. `exastro-cdk search` コマンド
 

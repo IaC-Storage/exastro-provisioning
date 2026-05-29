@@ -689,6 +689,106 @@ class TestWriteManifest:
         assert pb[1].include_order == 2
 
 
+class TestRunSyncProcess:
+    """run_sync_process のテスト."""
+
+    def _write_manifest_yaml(self, path: Path, content: str) -> None:
+        (path / "manifest.yaml").write_text(content, encoding="utf-8")
+
+    def test_raises_when_manifest_not_found(self, temp_project_dir: Path) -> None:
+        """manifest.yaml が存在しない場合 FileNotFoundError が発生する."""
+        engine = CDKEngine(temp_project_dir)
+        with pytest.raises(FileNotFoundError):
+            engine.run_sync_process()
+
+    def test_dry_run_does_not_call_ita(self, temp_project_dir: Path) -> None:
+        """--dry-run 時は ITA への変更が行われない."""
+        self._write_manifest_yaml(
+            temp_project_dir,
+            "workspace_id: ws\nconductor:\n  name: C\nmovements:\n  - name: m1\n    orchestrator: ansible_role\n",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with patch.object(engine, "_sync_initial_ita_structure") as mock_sync:
+            engine.run_sync_process(dry_run=True)
+        mock_sync.assert_not_called()
+
+    def test_no_changes_skips_ita_call(self, temp_project_dir: Path) -> None:
+        """全リソースが登録済みなら ITA を呼ばない."""
+        self._write_manifest_yaml(
+            temp_project_dir,
+            "workspace_id: ws\nconductor:\n  name: C\n  conductor_id: c-uuid\nmovements:\n  - name: m1\n    orchestrator: ansible_role\n    movement_id: m-uuid\n",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with patch.object(engine, "_sync_initial_ita_structure") as mock_sync:
+            engine.run_sync_process(yes=True)
+        mock_sync.assert_not_called()
+
+    def test_yes_skips_confirmation_and_calls_ita(self, temp_project_dir: Path) -> None:
+        """yes=True 時は確認なしで ITA が呼ばれる."""
+        self._write_manifest_yaml(
+            temp_project_dir,
+            "workspace_id: ws\nconductor:\n  name: C\nmovements:\n  - name: m1\n    orchestrator: ansible_role\n",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with (
+            patch.object(engine, "_sync_initial_ita_structure") as mock_sync,
+            patch("exastro_cdk.core.engine.load_config", return_value=_DUMMY_CONFIG),
+            patch("typer.confirm") as mock_confirm,
+        ):
+            engine.run_sync_process(yes=True)
+
+        mock_sync.assert_called_once()
+        mock_confirm.assert_not_called()
+
+    def test_aborts_when_user_declines_confirmation(
+        self, temp_project_dir: Path
+    ) -> None:
+        """確認プロンプトで拒否した場合は ITA を呼ばない."""
+        self._write_manifest_yaml(
+            temp_project_dir,
+            "workspace_id: ws\nconductor:\n  name: C\nmovements:\n  - name: m1\n    orchestrator: ansible_role\n",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with (
+            patch.object(engine, "_sync_initial_ita_structure") as mock_sync,
+            patch("typer.confirm", return_value=False),
+        ):
+            engine.run_sync_process(yes=False)
+
+        mock_sync.assert_not_called()
+
+    def test_applies_when_confirmed(self, temp_project_dir: Path) -> None:
+        """確認プロンプトで承認した場合は ITA が呼ばれる."""
+        self._write_manifest_yaml(
+            temp_project_dir,
+            "workspace_id: ws\nconductor:\n  name: C\nmovements:\n  - name: m1\n    orchestrator: ansible_role\n",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with (
+            patch.object(engine, "_sync_initial_ita_structure") as mock_sync,
+            patch("exastro_cdk.core.engine.load_config", return_value=_DUMMY_CONFIG),
+            patch("typer.confirm", return_value=True),
+        ):
+            engine.run_sync_process(yes=False)
+
+        mock_sync.assert_called_once()
+
+    def test_uses_specified_manifest_path(
+        self, temp_project_dir: Path, tmp_path: Path
+    ) -> None:
+        """--manifest で指定したパスのファイルを読み込む."""
+        external = tmp_path / "external.yaml"
+        external.write_text(
+            "workspace_id: ext-ws\nconductor:\n  name: EC\n  conductor_id: c-uuid\nmovements:\n  - name: em1\n    orchestrator: ansible_role\n    movement_id: m-uuid\n",
+            encoding="utf-8",
+        )
+        engine = CDKEngine(temp_project_dir)
+        with patch.object(engine, "_sync_initial_ita_structure") as mock_sync:
+            engine.run_sync_process(manifest_path=external, yes=True)
+        # 全 ID 設定済みなので呼ばれない
+        mock_sync.assert_not_called()
+
+
 class TestSyncWritesBackManifest:
     """_sync_initial_ita_structure による manifest.yaml 書き戻しのテスト."""
 
