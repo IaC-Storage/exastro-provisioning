@@ -5,7 +5,8 @@ import logging
 
 import typer
 
-from exastro_cdk.cli import apply, build, init, search
+from exastro_cdk.cli import apply, build, init, search, verify
+from exastro_cdk.cli import test as test_cmd
 
 # メインのTyperアプリ作成
 app = typer.Typer(
@@ -14,21 +15,34 @@ app = typer.Typer(
 )
 
 # 各サブコマンドモジュールを登録
-app.command(name="init", help="プロジェクトを初期化し、ITAへ基本構成を登録します")(
+app.command(name="init", help="プロジェクトを初期化し、ITA へ基本構成を登録します")(
     init.project
 )
+app.command(
+    name="sync",
+    help="manifest.yaml の内容を Exastro ITA に同期（デプロイ）します",
+)(apply.sync)
+app.command(
+    name="verify",
+    help="[DRAFT] manifest.yaml のスキーマ・整合性を検証します",
+)(verify.verify)
+app.command(
+    name="test",
+    help="[DRAFT] manifest.yaml に定義されたテストシナリオを実行します",
+)(test_cmd.test)
+app.command(
+    name="build",
+    help="[DRAFT] カートリッジを kym ファイルとしてパッケージングします",
+)(build.build)
 app.add_typer(
-    build.app,
+    build.schema_app,
     name="build-schema",
-    help="Roleからパラメータシートの定義を自動抽出します",
-)
-app.add_typer(
-    apply.app, name="apply", help="ITA側の設定を最終的な状態に同期（デプロイ）します"
+    help="Role からパラメータシートの定義を自動抽出します",
 )
 app.add_typer(
     search.search_app,
     name="search",
-    help="ITA上のリソースをキーワードで検索し、manifest.yamlに追記します",
+    help="ITA 上のリソースをキーワードで検索し、manifest.yaml に追記します",
 )
 
 
@@ -46,7 +60,7 @@ def version_callback(value: bool) -> None:
     """バージョン情報を表示するコールバック."""
     if value:
         # 実際にはパッケージのバージョンを取得するロジックに置き換え
-        typer.echo("Exastro CDK version: 0.1.0 (Phase.1 MVP)")
+        typer.echo("Exastro CDK version: 0.2.0 (SyncPhase)")
         raise typer.Exit()
 
 

@@ -55,6 +55,8 @@ mypy src/
 # CLI の動作確認
 exastro-cdk init .                      # Stage1: manifest.yaml を生成
 exastro-cdk init . --env-file .env      # env-file を指定して Stage2 実行
+exastro-cdk sync --dry-run              # 差分確認のみ（変更なし）
+exastro-cdk sync --yes                  # 確認プロンプトなしで同期
 ```
 
 ---
@@ -67,8 +69,11 @@ exastro-cdk/
 │   ├── main.py                     # CLI エントリーポイント（Typer app）
 │   ├── cli/
 │   │   ├── init.py                 # exastro-cdk init コマンド
-│   │   ├── apply.py                # exastro-cdk apply（未実装）
-│   │   └── build.py                # exastro-cdk build-schema（未実装）
+│   │   ├── apply.py                # exastro-cdk sync コマンド関数
+│   │   ├── search.py               # exastro-cdk search コマンド
+│   │   ├── verify.py               # exastro-cdk verify コマンド [DRAFT]
+│   │   ├── test.py                 # exastro-cdk test コマンド [DRAFT]
+│   │   └── build.py                # exastro-cdk build [DRAFT] + build-schema サブアプリ
 │   ├── core/
 │   │   ├── engine.py               # CDKEngine: init/sync の主処理
 │   │   └── config.py               # ExastroConfig, load_config()
@@ -186,13 +191,19 @@ _ORCHESTRATOR_MENU = {
 
 ---
 
-## 実装状況（Task 1 完了時点）
+## 実装状況（v0.2.0 SyncPhase）
 
-| コンポーネント | 状態 |
+| コマンド / コンポーネント | 状態 |
 |---|---|
-| `exastro-cdk init`（Movement 登録まで） | ✅ 実装・テスト済み |
+| `exastro-cdk init` | ✅ 実装・テスト済み |
+| `exastro-cdk sync` | ✅ 実装済み（差分検出は未対応） |
+| `exastro-cdk search movement` | ✅ 実装・テスト済み |
+| `exastro-cdk search playbook` | 🚧 未実装（Issue #53） |
+| `exastro-cdk verify` | 📋 [DRAFT] スタブのみ |
+| `exastro-cdk test` | 📋 [DRAFT] スタブのみ |
+| `exastro-cdk build` | 📋 [DRAFT] スタブのみ |
+| `exastro-cdk build-schema` | 🚧 未実装（スタブのみ） |
 | `MovementResource.create()` | ✅ 実装・テスト済み |
 | `ConductorResource.create()` | ✅ 実装・テスト済み |
-| `exastro-cdk apply / sync` | 🚧 未実装（Task 4 で実装） |
 
-詳細は [docs/01_FoundationPhase/task_list.md](docs/01_FoundationPhase/task_list.md) を参照。
+詳細は [docs/02_SynchronizationPhase/task_list.md](docs/02_SynchronizationPhase/task_list.md) を参照。
