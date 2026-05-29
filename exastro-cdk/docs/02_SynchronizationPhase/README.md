@@ -116,9 +116,25 @@ export EXASTRO_WORKSPACE_ID=your_workspace_id
 
 ---
 
-## 4. 実装アイテムリスト
+## 4. 実装状況
 
-### 4.1 `sync` コマンド本体
+| コンポーネント | 状態 | PR | 備考 |
+| :--- | :--- | :--- | :--- |
+| `exastro-cdk sync` コマンド（CLI エントリポイント） | ✅ 実装済み | #56 | `--manifest` / `--env-file` / `--dry-run` / `--yes` オプション対応 |
+| `engine.run_sync_process()` | ✅ 実装済み | #56 | 変更計画表示・確認プロンプト・ITA 登録フロー |
+| 冪等性（CREATE のみ・スキップ判定） | ✅ 実装済み | #56 | `movement_id` / `conductor_id` 設定済みリソースをスキップ |
+| 実行サマリ出力（作成・スキップ件数） | ✅ 実装済み | #56 | |
+| `exastro-cdk search movement` | ✅ 実装済み | #47 | キーワード検索・manifest 追記対応 |
+| 差分検出（current state 取得・UPDATE 対応） | ❌ 未実装 | - | Task 2 |
+| ロールパッケージ連携 | ❌ 未実装 | - | Task 3 |
+| `exastro-cdk search playbook` | ❌ 未実装 | - | Issue #53 |
+| `exastro-cdk search role` | ❌ 未実装 | - | Issue #54（将来対応） |
+
+---
+
+## 5. 実装アイテムリスト
+
+### 5.1 `sync` コマンド本体
 - `exastro-cdk sync` コマンドのエントリポイント実装。
 - desired state の構築（`manifest.yaml` → Pydanticモデル変換）。
 - current state の取得（ITA API呼び出し）。
@@ -126,7 +142,7 @@ export EXASTRO_WORKSPACE_ID=your_workspace_id
 - Create/Update操作の発行。
 - 実行サマリの出力（作成数・更新数・スキップ数）。
 
-### 4.2 ITA APIクライアント
+### 5.2 ITA APIクライアント
 - アクセストークン取得・リフレッシュ処理。
 - Movement CRUD APIのラッパー実装。
 - ロールパッケージ アップロードAPIのラッパー実装。
@@ -135,14 +151,14 @@ export EXASTRO_WORKSPACE_ID=your_workspace_id
 - 代入値自動登録設定 APIのラッパー実装。
 - エラーハンドリングとリトライ処理。
 
-### 4.3 状態管理
+### 5.3 状態管理
 - リソース依存関係の解決（Movement / ロールパッケージ → 紐付け → Conductor の順序制御）。
 - MovementとロールパッケージそれぞれのIDを独立して追跡し、紐付け操作時に結合する。
 - 既存リソースIDの追跡（状態ファイルまたはAPIからの取得で管理）。
 
 ---
 
-## 5. 完了条件 (Exit Criteria)
+## 6. 完了条件 (Exit Criteria)
 
 1. `exastro-cdk sync` を実行すると、`manifest.yaml` の内容がExastro ITAに反映される。
 2. 差分がない場合はスキップされ、不要なAPIコールが発生しない。
