@@ -12,6 +12,7 @@
         "**/venv": true,
         "**/.pytest_cache": true,
         "**/.mypy_cache": true,
+        "**/.ruff_cache": true,
     },
     "workbench.colorCustomizations": {
         "titleBar.activeBackground": "#1a203d",
